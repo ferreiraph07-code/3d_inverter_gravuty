@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WEG SIW200H M050 — Animação 3D Modo Backup</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas { touch-action: none; display: block; }
+    button, select { touch-action: manipulation; }
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.22); opacity: 0.45; }
+    }
+    .pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased m-0 p-0 overflow-x-hidden">
+  <div class="w-full space-y-1.5 py-0.5 min-w-0 overflow-x-hidden">
+
+    <!-- 3D Viewport (fixed 290px height so iframe never collapses) -->
+    <div id="stage" role="img" aria-label="Modelo 3D interativo do inversor WEG SIW200H M050 W00 em modo backup com bateria HV e quadro CA limpo" class="relative w-full rounded-lg overflow-hidden border border-[var(--card-border)] cursor-grab active:cursor-grabbing" style="height:290px;">
+      <canvas id="view3d" style="width:100%;height:290px;display:block;"></canvas>
+
+      <!-- Top-left step badge -->
+      <div class="absolute top-2 left-2 flex items-center gap-1.5 pointer-events-none z-10 min-w-0">
+        <span id="badge-step" class="px-2 py-0.5 rounded text-xs font-semibold tabular-nums shrink-0" style="background:#00579d;color:#ffffff;">PRÉVIA 3D</span>
+        <span id="badge-title" class="px-2 py-0.5 rounded text-xs font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] truncate max-w-[155px] sm:max-w-[340px]" translate="no">SIW200H M050 · Modo Backup</span>
+      </div>
+
+      <!-- Top-right mode/status pill -->
+      <div id="badge-status" aria-live="polite" class="hidden absolute top-2 right-2 px-2 py-0.5 rounded text-xs font-mono font-semibold tabular-nums z-10 pointer-events-none"></div>
+
+      <!-- Single clean active callout inside 3D -->
+      <div id="callout" class="hidden absolute -translate-x-1/2 -translate-y-full pointer-events-none z-10 flex flex-col items-center">
+        <div class="bg-[var(--card)] border border-[var(--primary)] text-[var(--foreground)] px-2 py-0.5 rounded text-xs font-semibold whitespace-nowrap shadow">
+          <span id="callout-text"></span>
+        </div>
+        <div class="w-0.5 h-3.5 bg-[var(--primary)]"></div>
+        <div class="w-1.5 h-1.5 rounded-full bg-[var(--primary)]"></div>
+      </div>
+
+      <!-- Bottom-right subtle drag/renderer chip -->
+      <div id="engine-chip" class="absolute bottom-2 right-2 px-2 py-0.5 rounded text-xs bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] pointer-events-none z-10">
+        Arraste p/ girar
+      </div>
+    </div>
+
+    <!-- 10-step thin segmented timeline -->
+    <div id="timeline" role="group" aria-label="Linha do tempo de 10 passos" class="grid grid-cols-10 gap-1"></div>
+
+    <!-- Compact single-row player controls -->
+    <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+      <div class="flex items-center gap-1">
+        <button id="btn-prev" type="button" aria-label="Passo anterior (Seta Esquerda)" class="min-h-[28px] px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] cursor-pointer" title="Passo anterior (←)">⏮</button>
+        <button id="btn-play" type="button" aria-label="Iniciar ou pausar animação 3D com voz (Espaço)" class="min-h-[28px] px-2.5 py-0.5 rounded font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] cursor-pointer">▶ Iniciar c/ Voz</button>
+        <button id="btn-next" type="button" aria-label="Próximo passo (Seta Direita)" class="min-h-[28px] px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] cursor-pointer" title="Próximo passo (→)">⏭</button>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-voice" type="button" aria-label="Ativar ou silenciar narração de voz (M)" aria-pressed="true" class="min-h-[28px] px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] cursor-pointer" title="Ligar/desligar voz (M)">🔊 Voz</button>
+        <select id="sel-step" aria-label="Selecionar passo da instalação" class="min-h-[28px] bg-[var(--card)] text-[var(--foreground)] border border-[var(--card-border)] rounded px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] cursor-pointer"></select>
+      </div>
+    </div>
+
+    <!-- Compact synchronized subtitle bar -->
+    <div class="flex items-start gap-2 pt-1 border-t border-[var(--card-border)] text-xs leading-snug" aria-live="polite">
+      <span id="voice-dot" aria-hidden="true" class="mt-1 shrink-0 w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+      <p id="caption" class="text-[var(--foreground)] m-0 flex-1 min-w-0">
+        Sistema limpo: inversor <b translate="no">SIW200H M050</b> + <b>1 bateria HV</b> + <b translate="no">EPS 220V / REDE 63A</b> (sem trafo e sem smart meter). Clique em <b>Iniciar c/ Voz</b> para ver os 10 passos.
+      </p>
+    </div>
+
+  </div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. 10 CHOREOGRAPHED BACKUP STEPS (EXACT WEG SPECS, NO TRAFO, NO METER)
+  // =========================================================================
+  const STEPS = [
+    {
+      id: 1, short: 'Suporte', title: 'Local, Folgas 300 mm e Suporte',
+      callout: '5× M6 (9,0 N·m) · Folga 300 mm', calloutPos: [0, 175, -80],
+      cam: { yaw: 0.42, pitch: 0.14, dist: 1260, pan: [0, 30, -30] }, fallbackMs: 8500,
+      text: 'Parede sólida (±5°), folga mínima de 300 mm e suporte fixado com broca 8 mm (≥50 mm) e 5 parafusos M6 a 9,0 N·m.',
+      narration: 'Passo 1: escolha uma parede sólida, nivelada em até cinco graus, com trezentos milímetros de folga em todos os lados. Fixe o suporte com broca de oito milímetros e cinco parafusos M6 a nove Newton-metros.'
+    },
+    {
+      id: 2, short: 'Inversor', title: 'Encaixe do SIW200H M050',
+      callout: 'Trava M5 · 2,0 N·m', calloutPos: [212, 138, -76],
+      cam: { yaw: 1.02, pitch: 0.18, dist: 960, pan: [20, 40, -15] }, fallbackMs: 7200,
+      text: 'Encaixe o inversor (434×418×185 mm, 22 kg) nas 2 ranhuras do suporte e trave lateralmente com parafuso M5 (2,0 N·m).',
+      narration: 'Passo 2: pendure o inversor SIW200H M050 de vinte e dois quilos nas ranhuras do suporte e aperte a trava lateral M5 com dois Newton-metros.'
+    },
+    {
+      id: 3, short: 'Terra PE', title: 'Aterramento PE (Inversor e Bateria)',
+      callout: 'Terminal PE · M5 (2,0 N·m)', calloutPos: [228, -168, -34],
+      cam: { yaw: 0.88, pitch: 0.04, dist: 1280, pan: [20, -340, -15] }, fallbackMs: 7400,
+      text: 'Conecte o cabo verde-amarelo PE no terminal N (inversor) e no terminal de terra da bateria HV (parafuso M5, 2,0 N·m).',
+      narration: 'Passo 3: faça o aterramento de proteção no parafuso externo do inversor e no terminal de terra da bateria, apertando os parafusos M5 com dois Newton-metros.'
+    },
+    {
+      id: 4, short: 'Plugues H2', title: '2× Plugues H2 na Bateria',
+      callout: '2× H2 · LINK IN / LINK OUT', calloutPos: [-478, -564, -15],
+      cam: { yaw: -1.16, pitch: 0.10, dist: 720, pan: [-415, -545, -15] }, fallbackMs: 8200,
+      text: 'Obrigatório para 1 bateria: com a manopla CC em OFF, encaixe os 2 terminadores H2 em LINK IN e LINK OUT.',
+      narration: 'Passo 4: atenção obrigatória para uma única bateria. Na lateral esquerda, com a manopla CC desligada, encaixe os dois plugues terminadores H2 nas portas LINK IN e LINK OUT.'
+    },
+    {
+      id: 5, short: 'Bat. + BMS', title: 'Cabos CC (8 AWG) e BMS',
+      callout: 'BAT+/BAT- (8 AWG) + BMS', calloutPos: [18, -540, 10],
+      cam: { yaw: 0.86, pitch: -0.10, dist: 1020, pan: [-40, -380, 10] }, fallbackMs: 8500,
+      text: 'Cabo 8 AWG (6 mm descascados) da porta D aos bornes azuis DC+/DC- da bateria + cabo BMS da porta K para PCS COM.',
+      narration: 'Passo 5: ligue os cabos da bateria com bitola 8 AWG descascados em seis milímetros nos conectores azuis positivo e negativo, e conecte o cabo BMS da porta K à porta PCS COM.'
+    },
+    {
+      id: 6, short: 'Strings FV', title: 'Arranjos FV (PV1 e PV2)',
+      callout: 'PV1 / PV2 · 12 AWG (<600 V)', calloutPos: [-119, -246, 27],
+      cam: { yaw: -0.26, pitch: -0.88, dist: 650, pan: [-90, -170, 20] }, fallbackMs: 8000,
+      text: 'Interruptor CC em OFF. Cabo solar 12 AWG (6 mm) nos conectores MC4 azuis B e C, Voc < 600 V, sem aterrar polos FV.',
+      narration: 'Passo 6: com o interruptor CC desligado, conecte os arranjos FV1 e FV2 usando cabo solar 12 AWG descascado em seis milímetros, abaixo de seiscentos volts e sem aterrar os polos.'
+    },
+    {
+      id: 7, short: 'CA Limpo', title: 'Quadro CA: EPS 220V e REDE 63A',
+      callout: 'QDC Limpo (Sem Trafo / Meter)', calloutPos: [345, -455, 25],
+      cam: { yaw: 0.28, pitch: -0.12, dist: 1180, pan: [210, -400, 10] }, fallbackMs: 9800,
+      text: 'Tab. 6.2: EPS 6,0 mm² (borne I) e REDE 8–10 mm² (borne J, disjuntor 63 A). Corte 52,5 / PE 55 mm, decape 12 mm.',
+      narration: 'Passo 7: conecte o quadro CA limpo, apenas com os disjuntores de EPS e da rede, sem trafo e sem smart meter. Use cabo de seis milímetros quadrados no EPS e de oito a dez milímetros quadrados na rede com disjuntor de sessenta e três amperes.'
+    },
+    {
+      id: 8, short: 'Energizar', title: 'Sequência Segura de Partida',
+      callout: 'Manopla ON → Power 3s → CC ON', calloutPos: [18, -510, 15],
+      cam: { yaw: 0.56, pitch: -0.04, dist: 1260, pan: [-40, -340, 10] }, fallbackMs: 8200,
+      text: '1º Manopla CC da bateria ON → 2º Power por 3s (LEDs verdes SOC) → 3º Interruptor CC do inversor ON.',
+      narration: 'Passo 8: para energizar, gire a manopla CC da bateria para ON, segure o botão Power por três segundos até acenderem os LEDs verdes, e ligue o interruptor CC do inversor.'
+    },
+    {
+      id: 9, short: 'Config LCD', title: 'LCD: Modo Backup + UPS <20ms',
+      callout: 'BACKUP · UPS 220V / 60Hz', calloutPos: [0, -25, 98],
+      cam: { yaw: 0.0, pitch: -0.03, dist: 510, pan: [0, -52, 95] }, fallbackMs: 10500,
+      text: 'OK 3s → Português → NBR-220_BR2022 → Senha 0000 → BACKUP → UPS <20 ms / 220V / 60Hz → INICIAR.',
+      narration: 'Passo 9: segure OK por três segundos. Escolha Português, norma NBR-220 BR2022, senha zero zero zero zero e modo Backup. Em Fora da Rede, ajuste Modo UPS, duzentos e vinte volts e sessenta hertz, e dê o comando INICIAR.'
+    },
+    {
+      id: 10, short: 'Teste <20ms', title: 'Teste de Queda da Rede (< 20 ms)',
+      callout: 'Disj. REDE OFF → BACKUP ON', calloutPos: [387, -510, 40],
+      cam: { yaw: 0.28, pitch: 0.08, dist: 2160, pan: [20, -445, 0] }, fallbackMs: 9600,
+      text: 'Desligue o disjuntor REDE 63 A: a bateria assume automaticamente em < 20 ms mantendo as cargas EPS 220V ligadas.',
+      narration: 'Passo 10: desligue o disjuntor da rede para validar o teste. Em menos de vinte milissegundos, a bateria assume pelo inversor e mantém as cargas críticas de duzentos e vinte volts ligadas.'
+    }
+  ];
+
+  // =========================================================================
+  // 2. MATH & HELPERS
+  // =========================================================================
+  const M4 = {
+    identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+    multiply(a, b) {
+      const o = new Float32Array(16);
+      for (let c=0; c<4; c++) for (let r=0; r<4; r++)
+        o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      return o;
+    },
+    perspective(fovy, asp, n, f) {
+      const k = 1/Math.tan(fovy/2), nf = 1/(n-f), o = new Float32Array(16);
+      o[0]=k/asp; o[5]=k; o[10]=(f+n)*nf; o[11]=-1; o[14]=2*f*n*nf; return o;
+    },
+    lookAt(eye, tgt, up) {
+      let zx=eye[0]-tgt[0], zy=eye[1]-tgt[1], zz=eye[2]-tgt[2];
+      let l=Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+      let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+      l=Math.hypot(xx,xy,xz); if (l<1e-6){xx=1;xy=0;xz=0;} else {xx/=l;xy/=l;xz/=l;}
+      const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+      return new Float32Array([
+        xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+        -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+      ]);
+    },
+    translate(x, y, z) { const m=M4.identity(); m[12]=x; m[13]=y; m[14]=z; return m; },
+    rotX(a) { const c=Math.cos(a), s=Math.sin(a), m=M4.identity(); m[5]=c; m[6]=s; m[9]=-s; m[10]=c; return m; },
+    rotY(a) { const c=Math.cos(a), s=Math.sin(a), m=M4.identity(); m[0]=c; m[2]=s; m[8]=-s; m[10]=c; return m; },
+    pivotRot(px, py, pz, axis, ang) {
+      return M4.multiply(M4.translate(px,py,pz), M4.multiply(axis==='x'?M4.rotX(ang):M4.rotY(ang), M4.translate(-px,-py,-pz)));
+    },
+    project(p, mvp, w, h) {
+      const x=mvp[0]*p[0]+mvp[4]*p[1]+mvp[8]*p[2]+mvp[12];
+      const y=mvp[1]*p[0]+mvp[5]*p[1]+mvp[9]*p[2]+mvp[13];
+      const z=mvp[2]*p[0]+mvp[6]*p[1]+mvp[10]*p[2]+mvp[14];
+      const cw=mvp[3]*p[0]+mvp[7]*p[1]+mvp[11]*p[2]+mvp[15];
+      if (cw <= 1) return null;
+      return { x:(x/cw*0.5+0.5)*w, y:(1-(y/cw*0.5+0.5))*h, z:z/cw };
+    }
+  };
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
+
+  function samplePolyline(pts, t) {
+    let tot = 0; const segs = [];
+    for (let i=0; i<pts.length-1; i++) {
+      const d = Math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1], pts[i+1][2]-pts[i][2]);
+      segs.push(d); tot += d;
+    }
+    let rem = clamp01(t) * tot;
+    for (let i=0; i<segs.length; i++) {
+      if (rem <= segs[i] || i === segs.length-1) {
+        const u = segs[i] > 1e-5 ? rem/segs[i] : 0;
+        return [pts[i][0]+(pts[i+1][0]-pts[i][0])*u, pts[i][1]+(pts[i+1][1]-pts[i][1])*u, pts[i][2]+(pts[i+1][2]-pts[i][2])*u];
+      }
+      rem -= segs[i];
+    }
+    return pts[0];
+  }
+
+  // =========================================================================
+  // 3. MESH BUILDER (Shared by WebGL AND Canvas-2D-3D Fallback!)
+  // =========================================================================
+  class Mesh {
+    constructor(name, mat) { this.name=name; this.mat=mat; this.pos=[]; this.nrm=[]; this.uv=[]; this.idx=[]; this.isTube=false; this.rings=0; this.segs=0; }
+    tri(p0,p1,p2,n=null,uv0=[0,0],uv1=[0,0],uv2=[0,0]) {
+      if (!n) {
+        const ux=p1[0]-p0[0], uy=p1[1]-p0[1], uz=p1[2]-p0[2];
+        const vx=p2[0]-p0[0], vy=p2[1]-p0[1], vz=p2[2]-p0[2];
+        const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, l=Math.hypot(nx,ny,nz);
+        if (l < 1e-8) return; n=[nx/l,ny/l,nz/l];
+      }
+      const b=this.pos.length/3;
+      this.pos.push(...p0,...p1,...p2); this.nrm.push(...n,...n,...n); this.uv.push(...uv0,...uv1,...uv2);
+      this.idx.push(b,b+1,b+2);
+    }
+    quad(p0,p1,p2,p3,n=null,uvs=[[0,0],[1,0],[1,1],[0,1]]) {
+      this.tri(p0,p1,p2,n,uvs[0],uvs[1],uvs[2]); this.tri(p0,p2,p3,n,uvs[0],uvs[2],uvs[3]);
+    }
+    box(cx,cy,cz,sx,sy,sz) {
+      const hx=sx/2, hy=sy/2, hz=sz/2, x0=cx-hx, x1=cx+hx, y0=cy-hy, y1=cy+hy, z0=cz-hz, z1=cz+hz;
+      this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
+      this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
+      this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);
+      this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+      this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);
+      this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]);
+    }
+    frontQuad(cx,cy,cz,w,h) {
+      const hw=w/2, hh=h/2;
+      this.quad([cx-hw,cy-hh,cz],[cx+hw,cy-hh,cz],[cx+hw,cy+hh,cz],[cx-hw,cy+hh,cz],[0,0,1],[[0,1],[1,1],[1,0],[0,0]]);
+    }
+    cylX(x0,x1,cy,cz,r,segs=10) {
+      for (let i=0; i<segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const p00=[x0,cy+r*Math.cos(a0),cz+r*Math.sin(a0)], p01=[x0,cy+r*Math.cos(a1),cz+r*Math.sin(a1)];
+        const p10=[x1,cy+r*Math.cos(a0),cz+r*Math.sin(a0)], p11=[x1,cy+r*Math.cos(a1),cz+r*Math.sin(a1)];
+        this.quad(p00,p01,p11,p10); this.tri([x0,cy,cz],p01,p00,[-1,0,0]); this.tri([x1,cy,cz],p10,p11,[1,0,0]);
+      }
+    }
+    cylY(cx,y0,y1,cz,r,segs=10) {
+      for (let i=0; i<segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const p00=[cx+r*Math.cos(a0),y0,cz+r*Math.sin(a0)], p01=[cx+r*Math.cos(a1),y0,cz+r*Math.sin(a1)];
+        const p10=[cx+r*Math.cos(a0),y1,cz+r*Math.sin(a0)], p11=[cx+r*Math.cos(a1),y1,cz+r*Math.sin(a1)];
+        this.quad(p01,p00,p10,p11); this.tri([cx,y0,cz],p00,p01,[0,-1,0]); this.tri([cx,y1,cz],p11,p10,[0,1,0]);
+      }
+    }
+    cylZ(cx,cy,z0,z1,r,segs=10) {
+      for (let i=0; i<segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const p00=[cx+r*Math.cos(a0),cy+r*Math.sin(a0),z0], p01=[cx+r*Math.cos(a1),cy+r*Math.sin(a1),z0];
+        const p10=[cx+r*Math.cos(a0),cy+r*Math.sin(a0),z1], p11=[cx+r*Math.cos(a1),cy+r*Math.sin(a1),z1];
+        this.quad(p00,p01,p11,p10); this.tri([cx,cy,z0],p01,p00,[0,0,-1]); this.tri([cx,cy,z1],p10,p11,[0,0,1]);
+      }
+    }
+    sphere(cx,cy,cz,r,st=6,sl=8) {
+      const pt = (p,t) => [cx+r*Math.cos(p)*Math.cos(t), cy+r*Math.sin(p), cz+r*Math.cos(p)*Math.sin(t)];
+      for (let i=0; i<st; i++) for (let j=0; j<sl; j++) {
+        const p0=Math.PI*(i/st-0.5), p1=Math.PI*((i+1)/st-0.5), t0=2*Math.PI*j/sl, t1=2*Math.PI*(j+1)/sl;
+        this.quad(pt(p0,t0), pt(p0,t1), pt(p1,t1), pt(p1,t0));
+      }
+    }
+    tube(rawPts, radius, segs=8) {
+      const pts = [rawPts[0]];
+      for (let i=0; i<rawPts.length-1; i++) {
+        const a=rawPts[i], b=rawPts[i+1];
+        for (let k=1; k<=4; k++) { const u=k/4; pts.push([a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u]); }
+      }
+      const rings = [];
+      for (let i=0; i<pts.length; i++) {
+        const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+        let tx=b[0]-a[0], ty=b[1]-a[1], tz=b[2]-a[2], tl=Math.hypot(tx,ty,tz)||1; tx/=tl; ty/=tl; tz/=tl;
+        const up = Math.abs(tz)<0.85 ? [0,0,1] : [1,0,0];
+        let bx=ty*up[2]-tz*up[1], by=tz*up[0]-tx*up[2], bz=tx*up[1]-ty*up[0], bl=Math.hypot(bx,by,bz)||1; bx/=bl; by/=bl; bz/=bl;
+        const nx=by*tz-bz*ty, ny=bz*tx-bx*tz, nz=bx*ty-by*tx;
+        const r = [];
+        for (let s=0; s<segs; s++) {
+          const ang=2*Math.PI*s/segs, ca=Math.cos(ang), sa=Math.sin(ang);
+          r.push([pts[i][0]+radius*(ca*nx+sa*bx), pts[i][1]+radius*(ca*ny+sa*by), pts[i][2]+radius*(ca*nz+sa*bz)]);
+        }
+        rings.push(r);
+      }
+      for (let i=0; i<rings.length-1; i++) for (let s=0; s<segs; s++) {
+        const ns=(s+1)%segs; this.quad(rings[i][s], rings[i][ns], rings[i+1][ns], rings[i+1][s]);
+      }
+      this.isTube=true; this.rings=rings.length; this.segs=segs;
+    }
+  }
+
+  const MATS = {
+    white:    { rgba:[0.94,0.955,0.97,1], met:0.06, rgh:0.35 },
+    front:    { rgba:[0.975,0.98,0.99,1], met:0.04, rgh:0.28 },
+    heatsink: { rgba:[0.35,0.38,0.42,1], met:0.75, rgh:0.42 },
+    batgray:  { rgba:[0.40,0.42,0.46,1], met:0.35, rgh:0.44 },
+    hmi:      { rgba:[0.17,0.18,0.20,1], met:0.05, rgh:0.35 },
+    lcd_tex:  { rgba:[0.50,0.62,0.12,1], met:0.04, rgh:0.22, tex:'hmi' },
+    weg_tex:  { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.30, tex:'weg' },
+    qdc_tex:  { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.35, tex:'qdc' },
+    mc4:      { rgba:[0.15,0.24,0.58,1], met:0.08, rgh:0.42 },
+    dark:     { rgba:[0.12,0.13,0.15,1], met:0.04, rgh:0.50 },
+    steel:    { rgba:[0.72,0.76,0.80,1], met:0.82, rgh:0.30 },
+    brass:    { rgba:[0.78,0.63,0.26,1], met:0.85, rgh:0.28 },
+    red:      { rgba:[0.83,0.15,0.15,1], met:0.05, rgh:0.44 },
+    blue:     { rgba:[0.10,0.48,0.90,1], met:0.05, rgh:0.44 },
+    pe:       { rgba:[0.64,0.84,0.12,1], met:0.04, rgh:0.44 },
+    qdc:      { rgba:[0.86,0.88,0.91,1], met:0.05, rgh:0.40 },
+    led_g:    { rgba:[0.14,0.92,0.40,1], met:0.0,  rgh:0.15, em:0.65 },
+    led_b:    { rgba:[0.20,0.72,1.00,1], met:0.0,  rgh:0.15, em:0.65 },
+    led_a:    { rgba:[0.98,0.74,0.12,1], met:0.0,  rgh:0.15, em:0.85 },
+  };
+
+  function makeWegCanvas() {
+    const c=document.createElement('canvas'); c.width=256; c.height=128;
+    const x=c.getContext('2d'); x.fillStyle='#f7f9fc'; x.fillRect(0,0,256,128);
+    x.strokeStyle='#00579d'; x.fillStyle='#00579d'; x.lineWidth=7; x.strokeRect(12,12,232,92);
+    x.font='900 66px Arial, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('weg',128,57);
+    x.fillRect(12,96,232,8); x.fillRect(182,104,62,12); x.fillRect(12,110,170,7);
+    return c;
+  }
+  const hmiCanvas = document.createElement('canvas'); hmiCanvas.width=256; hmiCanvas.height=304;
+  let lastLcd = '';
+  function drawHmi(mode='normal') {
+    if (mode === lastLcd) return hmiCanvas; lastLcd = mode;
+    const x=hmiCanvas.getContext('2d');
+    x.fillStyle='#242220'; x.fillRect(0,0,256,304);
+    x.fillStyle='#151412'; x.fillRect(34,46,188,112);
+    if (mode === 'off') { x.fillStyle='#25271e'; x.fillRect(38,50,180,104); }
+    else {
+      x.fillStyle='#7e9914'; x.fillRect(38,50,180,104);
+      x.fillStyle='#182006'; x.font='bold 14px monospace'; x.textAlign='left';
+      const ls = {
+        boot:['SIW200H M050','Iniciando...','BMS OK'],
+        lang:['Idioma/Hora','> Português','OK (3s)'],
+        norm:['Segurança','> NBR-220_BR','Senha: 0000'],
+        mode:['Seleção Modo','> BACKUP','Firmware OK'],
+        eps: ['Saída EPS','> UPS <20ms','220V / 60Hz'],
+        start:['Iniciar/Parar','> INICIAR','Pronto!'],
+        normal:['REDE NORMAL','BAT: 100%','EPS: 220V'],
+        backup:['MODO BACKUP','REDE: FALHA','EPS <20ms ON'],
+      }[mode] || ['SIW200H','BACKUP','220V'];
+      x.fillText(ls[0],46,74); x.fillText(ls[1],46,104); x.fillText(ls[2],46,134);
+    }
+    x.fillStyle = mode==='off' ? '#475569' : '#38bdf8';
+    x.beginPath(); x.arc(128,186,6,0,Math.PI*2); x.fill();
+    x.fillStyle = mode==='off' ? '#475569' : '#4ade80';
+    x.beginPath(); x.moveTo(176,178); x.lineTo(190,186); x.lineTo(176,194); x.closePath(); x.fill();
+    x.strokeStyle='#cbd5e1'; x.lineWidth=2; x.beginPath(); x.moveTo(46,210); x.lineTo(210,210); x.stroke();
+    return hmiCanvas;
+  }
+  function makeQdcCanvas() {
+    const c=document.createElement('canvas'); c.width=256; c.height=64;
+    const x=c.getContext('2d'); x.fillStyle='#dce1e7'; x.fillRect(0,0,256,64);
+    x.fillStyle='#00579d'; x.fillRect(0,0,256,24);
+    x.fillStyle='#ffffff'; x.font='bold 14px sans-serif'; x.textAlign='center'; x.fillText('QUADRO CA BACKUP',128,17);
+    x.fillStyle='#1e293b'; x.font='bold 13px monospace'; x.fillText('EPS 220V',68,48); x.fillText('REDE 63A',188,48);
+    return c;
+  }
+
+  const PATHS = {
+    batPos: [[-80,-242,42],[-80,-525,42],[-48,-550,34],[51,-550,19],[33,-550,19]],
+    batNeg: [[-80,-242,12],[-80,-538,12],[-32,-558,4],[51,-550,-19],[33,-550,-19]],
+    bms:    [[-22,-234,44],[-22,-550,44],[61,-550,-55],[33,-550,-55]],
+    pv1Pos: [[-132,-242,42],[-132,-310,42],[-240,-340,-60]],
+    pv1Neg: [[-132,-242,12],[-132,-310,12],[-240,-340,-72]],
+    pv2Pos: [[-106,-242,42],[-106,-322,42],[-240,-355,-60]],
+    pv2Neg: [[-106,-242,12],[-106,-322,12],[-240,-355,-72]],
+    epsPh:  [[116,-242,28],[116,-378,28],[303,-398,-10],[303,-455,-10]],
+    epsNeu: [[124,-242,22],[124,-388,22],[315,-408,-22],[315,-455,-22]],
+    gridPh: [[156,-296,28],[156,-365,28],[381,-385,-10],[381,-455,-10]],
+    gridNeu:[[168,-296,22],[168,-374,22],[393,-395,-22],[393,-455,-22]],
+    peInv:  [[224,-168,-34],[242,-168,-68],[242,-420,-68]],
+    peBat:  [[19,-500,-55],[29,-515,-55],[29,-1088,-55]],
+  };
+
+  function buildMeshes() {
+    const M = {};
+    const add = (id, mat, fn) => { const m = new Mesh(id, mat); fn(m); M[id]=m; };
+    add('bracket','steel',m=>{ m.box(0,140,-98,320,96,5); m.box(0,186,-91,320,6,14); m.box(0,94,-93,320,6,10); });
+    add('m6_bolts','dark',m=>{ [[-135,166],[0,166],[135,166],[-85,114],[85,114]].forEach(([x,y])=>m.cylZ(x,y,-104,-90,7,6)); });
+
+    add('inv_body','white',m=>m.box(0,0,29,434,418,110));
+    add('inv_front','front',m=>m.box(0,0,88,424,408,9));
+    add('inv_screws','dark',m=>{ [-193,193].forEach(x=>[-185,185].forEach(y=>m.cylZ(x,y,91.5,93.6,4.8,8))); });
+    add('inv_logo','weg_tex',m=>m.frontQuad(0,106,93.1,84,42));
+    add('inv_hmi','hmi',m=>m.box(0,-64,93.8,108,128,4));
+    add('inv_lcd','lcd_tex',m=>m.frontQuad(0,-64,96.2,94,112));
+    add('inv_handles','dark',m=>{ [-1,1].forEach(s=>m.box(s*217,0,22,5,112,32)); });
+    add('inv_heat','heatsink',m=>{
+      m.box(0,0,-39,424,408,26);
+      for (let i=0;i<15;i++) m.box(-196+i*28,0,-72,5,392,40.5);
+    });
+    add('inv_m5','brass',m=>m.cylX(211,225,138,-76.5,6.5,6));
+    add('inv_bottom','steel',m=>m.box(0,-208.5,25,396,4,86));
+    add('inv_dc_ring','red',m=>m.cylY(-172,-214,-209,28,21,12));
+    add('inv_dc_handle','dark',m=>m.box(-172,-230,28,42,16,13));
+    add('inv_mc4','mc4',m=>{ [-132,-106,-80].forEach(x=>[42,12].forEach(z=>m.cylY(x,-240,-209,z,8.5,8))); });
+    add('inv_ac','dark',m=>{
+      m.cylY(-22,-232,-209,44,10.5,8);
+      m.box(-50,-219,24,26,18,26);
+      m.cylY(116,-240,-209,28,16,10);
+      m.cylY(162,-292,-209,28,16,10);
+    });
+    add('inv_wifi','dark',m=>m.box(6,-256,20,38,74,22));
+    add('inv_wifi_led','led_g',m=>m.cylZ(6,-282,30.8,31.9,2.8,8));
+    add('inv_gnd','brass',m=>m.cylX(212,226,-168,-34,6.5,8));
+
+    const bx=-220, by=-760, bz=-15, bw=470, bh=680, bd=175, rx=bx+bw/2, lx=bx-bw/2;
+    add('bat_white','white',m=>m.box(bx,by,bz+38,bw,bh,96));
+    add('bat_logo','weg_tex',m=>m.frontQuad(bx,by+165,bz+bd/2+0.8,78,39));
+    add('bat_gray','batgray',m=>{ m.box(bx,by,bz-48,bw-4,bh-4,78); [-180,180].forEach(ox=>m.cylY(bx+ox,by-bh/2-14,by-bh/2,bz,18,8)); });
+    add('bat_rbay','hmi',m=>m.box(rx+0.5,by+230,bz,6,118,124));
+    add('bat_pwr_btn','steel',m=>m.cylX(rx+1,rx+8,by+258,bz+26,13,10));
+    add('bat_pwr_led','led_b',m=>m.cylX(rx+2,rx+6.5,by+258,bz+26,16,10));
+    add('bat_dc','mc4',m=>{ m.cylX(rx+1,rx+22,by+210,bz-4,9.5,8); m.cylX(rx+1,rx+22,by+210,bz+34,9.5,8); });
+    add('bat_pcs','dark',m=>m.cylX(rx+1,rx+20,by+210,bz-40,12,6));
+    add('bat_gnd','brass',m=>m.cylX(rx+1,rx+9,by+260,bz-40,6.5,6));
+    [-32,-10,6,22,38].forEach((lz,i)=>add(`bat_soc_${i}`,'led_g',m=>m.cylX(rx+1,rx+5.5,by+148,bz+lz,3.6,8)));
+    add('bat_lbay','hmi',m=>m.box(lx-0.5,by+230,bz,6,118,124));
+    add('bat_lvalve','steel',m=>m.cylX(lx-8,lx-1,by+258,bz+34,14,10));
+    add('bat_lsw','dark',m=>m.box(lx-16,by+242,bz-6,12,38,12));
+    add('bat_h2_out','dark',m=>m.cylX(lx-24,lx-1,by+196,bz+34,12.5,10));
+    add('bat_h2_in','dark',m=>m.cylX(lx-24,lx-1,by+196,bz-36,12.5,10));
+
+    const qx=345, qy=-560, qz=-45;
+    add('qdc_box','qdc',m=>m.box(qx,qy,qz,220,210,96));
+    add('qdc_hdr','qdc_tex',m=>m.frontQuad(qx,qy+70,qz+48.8,204,51));
+    add('qdc_brk','front',m=>{ m.box(qx-42,qy-15,qz+58,38,86,22); m.box(qx+42,qy-15,qz+58,38,86,22); });
+    add('qdc_tog_eps','red',m=>m.box(qx-42,qy-10,qz+73,30,12,10));
+    add('qdc_tog_grid','red',m=>m.box(qx+42,qy-10,qz+73,30,12,10));
+
+    add('c_bat_pos','red',m=>m.tube(PATHS.batPos,5.2,8));
+    add('c_bat_neg','dark',m=>m.tube(PATHS.batNeg,5.2,8));
+    add('c_bms','dark',m=>m.tube(PATHS.bms,4.2,8));
+    add('c_pv1_pos','red',m=>m.tube(PATHS.pv1Pos,4.0,6));
+    add('c_pv1_neg','dark',m=>m.tube(PATHS.pv1Neg,4.0,6));
+    add('c_pv2_pos','red',m=>m.tube(PATHS.pv2Pos,4.0,6));
+    add('c_pv2_neg','dark',m=>m.tube(PATHS.pv2Neg,4.0,6));
+    add('c_eps_ph','red',m=>m.tube(PATHS.epsPh,4.8,8));
+    add('c_eps_neu','blue',m=>m.tube(PATHS.epsNeu,4.6,8));
+    add('c_grid_ph','red',m=>m.tube(PATHS.gridPh,5.0,8));
+    add('c_grid_neu','blue',m=>m.tube(PATHS.gridNeu,5.0,8));
+    add('c_pe_inv','pe',m=>m.tube(PATHS.peInv,3.8,6));
+    add('c_pe_bat','pe',m=>m.tube(PATHS.peBat,3.8,6));
+    add('orb','led_a',m=>m.sphere(0,0,0,12.5,5,7));
+    return M;
+  }
+
+  // =========================================================================
+  // 4. DUAL 3D RENDERER: WEBGL (FIXED ATTRIBUTES) + AUTO CANVAS-2D FALLBACK
+  // =========================================================================
+  let canvas = document.getElementById('view3d');
+  const stage = document.getElementById('stage');
+  const MESHES = buildMeshes();
+  let mode3d = '2d';
+  let gl = null, ctx2d = null, progM = null, progL = null, locM = null, locL = null, gpu = {}, tex = {}, lineBufs = {};
+
+  try {
+    gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true })
+      || canvas.getContext('experimental-webgl', { antialias: true, alpha: false });
+    if (gl) {
+      const sh = (t, s) => { const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+      const pg = (v, f) => { const p=gl.createProgram(); gl.attachShader(p,sh(gl.VERTEX_SHADER,v)); gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f)); gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+      progM = pg(
+        `attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv;
+         uniform mat4 uMvp; uniform mat4 uModel; varying vec3 vNrm; varying vec3 vWp; varying vec2 vUv;
+         void main(){ vec4 w=uModel*vec4(aPos,1.0); vWp=w.xyz; vNrm=mat3(uModel)*aNrm; vUv=aUv; gl_Position=uMvp*vec4(aPos,1.0); }`,
+        `precision mediump float; varying vec3 vNrm; varying vec3 vWp; varying vec2 vUv;
+         uniform vec4 uColor; uniform float uMet; uniform float uRgh; uniform float uEm; uniform float uUseTex; uniform sampler2D uTex; uniform vec3 uCam;
+         void main(){
+           vec3 N=normalize(vNrm), V=normalize(uCam-vWp); vec3 base=uColor.rgb;
+           if(uUseTex>0.5) base*=texture2D(uTex,vUv).rgb;
+           vec3 L1=normalize(vec3(0.55,0.72,0.85)), L2=normalize(vec3(-0.7,0.3,0.4)), L3=normalize(vec3(-0.2,0.4,-0.9));
+           float d=max(dot(N,L1),0.0)*0.72 + max(dot(N,L2),0.0)*0.28 + max(dot(N,L3),0.0)*0.30;
+           float s=pow(max(dot(N,normalize(L1+V)),0.0),mix(90.0,14.0,uRgh))*mix(0.2,0.7,uMet);
+           vec3 col = base*(0.36+d) + vec3(s) + base*uEm;
+           gl_FragColor=vec4(clamp(col,0.0,1.0),uColor.a);
+         }`
+      );
+      progL = pg(
+        `attribute vec3 aPos; uniform mat4 uMvp; void main(){ gl_Position=uMvp*vec4(aPos,1.0); }`,
+        `precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }`
+      );
+      locM = {
+        aPos:gl.getAttribLocation(progM,'aPos'), aNrm:gl.getAttribLocation(progM,'aNrm'), aUv:gl.getAttribLocation(progM,'aUv'),
+        uMvp:gl.getUniformLocation(progM,'uMvp'), uModel:gl.getUniformLocation(progM,'uModel'),
+        uColor:gl.getUniformLocation(progM,'uColor'), uMet:gl.getUniformLocation(progM,'uMet'), uRgh:gl.getUniformLocation(progM,'uRgh'),
+        uEm:gl.getUniformLocation(progM,'uEm'), uUseTex:gl.getUniformLocation(progM,'uUseTex'), uTex:gl.getUniformLocation(progM,'uTex'),
+        uCam:gl.getUniformLocation(progM,'uCam'),
+      };
+      locL = { aPos:gl.getAttribLocation(progL,'aPos'), uMvp:gl.getUniformLocation(progL,'uMvp'), uColor:gl.getUniformLocation(progL,'uColor') };
+      const upTex = (el, ex=null) => {
+        const t = ex || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      tex = { weg:upTex(makeWegCanvas()), hmi:upTex(drawHmi('normal')), qdc:upTex(makeQdcCanvas()), _up:upTex };
+      for (const [id, m] of Object.entries(MESHES)) {
+        const mk=(t,a)=>{ const b=gl.createBuffer(); gl.bindBuffer(t,b); gl.bufferData(t,a,gl.STATIC_DRAW); return b; };
+        gpu[id] = { m, pos:mk(gl.ARRAY_BUFFER,new Float32Array(m.pos)), nrm:mk(gl.ARRAY_BUFFER,new Float32Array(m.nrm)), uv:mk(gl.ARRAY_BUFFER,new Float32Array(m.uv)), idx:mk(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.idx)), count:m.idx.length };
+      }
+      const mkL = v => { const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW); return { b, count:v.length/3 }; };
+      const fv=[]; for(let i=-1200;i<=1200;i+=240) fv.push(i,-1114,-1200,i,-1114,1200,-1200,-1114,i,1200,-1114,i);
+      const wv=[]; for(let x=-800;x<=800;x+=200) wv.push(x,-1114,-106,x,420,-106); for(let y=-1114;y<=420;y+=200) wv.push(-800,y,-106,800,y,-106);
+      const c=[-517,517,-509,509,-104,392.5];
+      lineBufs = {
+        floor: mkL(fv), wall: mkL(wv),
+        clear: mkL([c[0],c[2],c[4],c[1],c[2],c[4], c[1],c[2],c[4],c[1],c[3],c[4], c[1],c[3],c[4],c[0],c[3],c[4], c[0],c[3],c[4],c[0],c[2],c[4],
+                    c[0],c[2],c[5],c[1],c[2],c[5], c[1],c[2],c[5],c[1],c[3],c[5], c[1],c[3],c[5],c[0],c[3],c[5], c[0],c[3],c[5],c[0],c[2],c[5],
+                    c[0],c[2],c[4],c[0],c[2],c[5], c[1],c[2],c[4],c[1],c[2],c[5], c[1],c[3],c[4],c[1],c[3],c[5], c[0],c[3],c[4],c[0],c[3],c[5]])
+      };
+      mode3d = 'webgl';
+    }
+  } catch (err) {
+    mode3d = '2d';
+    gl = null;
+  }
+  if (mode3d === '2d') {
+    ctx2d = canvas.getContext('2d');
+    document.getElementById('engine-chip').textContent = '3D · Arraste p/ girar';
+  }
+
+  // =========================================================================
+  // 5. AUDIO & PT-BR VOICE NARRATION
+  // =========================================================================
+  let audioCtx=null, voiceOn=true, speakTok=0, advTimer=null;
+  const synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+  let ptVoice = null;
+  const pickVoice = () => {
+    if (!synth) return;
+    const vs = synth.getVoices() || [];
+    ptVoice = vs.find(v=>/pt[-_]BR/i.test(v.lang)) || vs.find(v=>/^pt/i.test(v.lang)) || null;
+  };
+  if (synth) { pickVoice(); synth.onvoiceschanged = pickVoice; }
+  function beep(f0, f1, dur, vol=0.06, type='triangle') {
+    try {
+      if (!audioCtx) { const AC=window.AudioContext||window.webkitAudioContext; if(AC) audioCtx=new AC(); }
+      if (!audioCtx) return; if (audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
+      const n=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type=type; o.frequency.setValueAtTime(f0,n); o.frequency.exponentialRampToValueAtTime(f1,n+dur);
+      g.gain.setValueAtTime(vol,n); g.gain.exponentialRampToValueAtTime(0.001,n+dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(n); o.stop(n+dur+0.02);
+    } catch (_) {}
+  }
+  function stopVoice() {
+    speakTok++;
+    if (advTimer) { clearTimeout(advTimer); advTimer=null; }
+    if (synth) { try { synth.cancel(); } catch (_) {} }
+    const d=document.getElementById('voice-dot'); d.style.background='var(--muted-foreground)'; d.classList.remove('pulse-dot');
+  }
+  function speakStep() {
+    stopVoice(); const my=speakTok, s=STEPS[state.step];
+    const nextAfter = ms => {
+      if (!state.playing || my!==speakTok) return;
+      advTimer = setTimeout(() => {
+        if (!state.playing || my!==speakTok) return;
+        if (state.step < STEPS.length-1) setStep(state.step+1, true);
+        else { state.playing=false; updateUI(); }
+      }, ms);
+    };
+    if (!voiceOn || !synth) { nextAfter(s.fallbackMs); return; }
+    const t0 = performance.now();
+    try {
+      const u = new SpeechSynthesisUtterance(s.narration);
+      u.lang='pt-BR'; u.rate=1.0; if (ptVoice) u.voice=ptVoice;
+      const d=document.getElementById('voice-dot');
+      u.onstart=()=>{ if(my===speakTok){ d.style.background='var(--success)'; d.classList.add('pulse-dot'); } };
+      u.onend=()=>{ if(my===speakTok){ d.style.background='var(--muted-foreground)'; d.classList.remove('pulse-dot'); nextAfter(Math.max(1200, s.fallbackMs*0.5-(performance.now()-t0))); } };
+      u.onerror=()=>{ if(my===speakTok) nextAfter(s.fallbackMs); };
+      synth.speak(u);
+      setTimeout(()=>{ if(my===speakTok && state.playing && !advTimer) nextAfter(500); }, s.fallbackMs+4500);
+    } catch (_) { nextAfter(s.fallbackMs); }
+  }
+
+  // =========================================================================
+  // 6. STATE & UI WIRING (Starts immediately showing FULL 3D preview!)
+  // =========================================================================
+  const state = {
+    preview: true, playing: false, step: 0, stepTime: 0,
+    yaw: 0.35, pitch: 0.10, dist: 2220, pan: [10, -445, 0],
+    tYaw: 0.35, tPitch: 0.10, tDist: 2220, tPan: [10, -445, 0],
+    isLight: false, relayDone: false, chimeDone: false, checkedErr: false,
+  };
+  const checkTheme = () => {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+    let light = document.documentElement.classList.contains('light');
+    if (!light && bg) { const m=bg.match(/\d+/g); if(m&&m.length>=3) light=(0.299*+m[0]+0.587*+m[1]+0.114*+m[2])>140; }
+    state.isLight = light;
+  };
+  checkTheme(); window.addEventListener('themechange', checkTheme);
+
+  const tl = document.getElementById('timeline'), selStep = document.getElementById('sel-step'), segs = [];
+  STEPS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Ir para passo ${s.id}: ${s.title}`);
+    b.className = 'h-2 rounded-full cursor-pointer transition-opacity bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]';
+    b.title = `Passo ${s.id}: ${s.title}`;
+    b.onclick = () => { state.preview=false; setStep(i, state.playing); };
+    tl.appendChild(b); segs.push(b);
+    const o = document.createElement('option'); o.value=i; o.textContent=`${s.id}/10 ${s.short}`; selStep.appendChild(o);
+  });
+  selStep.onchange = () => { state.preview=false; setStep(Number(selStep.value), state.playing); };
+
+  function updateUI() {
+    const s = STEPS[state.step];
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.textContent = state.playing ? '⏸ Pausar' : (state.preview ? '▶ Iniciar c/ Voz' : '▶ Retomar');
+    btnPlay.setAttribute('aria-pressed', String(state.playing));
+    if (state.preview) {
+      document.getElementById('badge-step').textContent = 'PRÉVIA 3D';
+      document.getElementById('badge-title').textContent = 'SIW200H M050 · Modo Backup';
+      segs.forEach(e=>{ e.style.background='var(--secondary)'; e.style.opacity='0.6'; });
+    } else {
+      document.getElementById('badge-step').textContent = `PASSO ${s.id}/10`;
+      document.getElementById('badge-title').textContent = s.title;
+      document.getElementById('caption').textContent = s.text;
+      document.getElementById('callout-text').textContent = s.callout;
+      selStep.value = String(state.step);
+      segs.forEach((e,i)=>{ e.style.background=i<=state.step?'#00579d':'var(--secondary)'; e.style.opacity=i<=state.step?'1':'0.45'; });
+    }
+  }
+  function setStep(idx, autoSpeak) {
+    state.step = Math.max(0, Math.min(STEPS.length-1, idx));
+    state.stepTime = 0; state.relayDone=false; state.chimeDone=false;
+    const c = STEPS[state.step].cam; state.tYaw=c.yaw; state.tPitch=c.pitch; state.tDist=c.dist; state.tPan=[...c.pan];
+    updateUI(); beep(520,240,0.05,0.05);
+    if (autoSpeak && state.playing) speakStep(); else stopVoice();
+  }
+  document.getElementById('btn-play').onclick = () => {
+    if (state.preview) { state.preview=false; state.playing=true; setStep(0, true); return; }
+    state.playing = !state.playing; updateUI();
+    if (state.playing) speakStep(); else stopVoice();
+  };
+  document.getElementById('btn-prev').onclick = () => { state.preview=false; setStep(state.step-1, state.playing); };
+  document.getElementById('btn-next').onclick = () => { state.preview=false; setStep(state.step+1, state.playing); };
+  document.getElementById('btn-voice').onclick = e => {
+    voiceOn = !voiceOn;
+    e.currentTarget.textContent = voiceOn ? '🔊 Voz' : '🔇 Voz';
+    e.currentTarget.setAttribute('aria-pressed', String(voiceOn));
+    if (!voiceOn) stopVoice(); else if (state.playing) speakStep();
+  };
+
+  let dragging=false, lx=0, ly=0;
+  stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); dragging=true; lx=e.clientX; ly=e.clientY; });
+  stage.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    state.tYaw -= (e.clientX-lx)*0.008; state.tPitch = Math.max(-1.42, Math.min(1.42, state.tPitch+(e.clientY-ly)*0.008));
+    lx=e.clientX; ly=e.clientY;
+  });
+  stage.addEventListener('pointerup', ()=>dragging=false);
+  stage.addEventListener('wheel', e=>{ e.preventDefault(); state.tDist=Math.max(400,Math.min(3200,state.tDist*(e.deltaY>0?1.1:0.9))); }, { passive:false });
+
+  // =========================================================================
+  // 7. SCENE CHOREOGRAPHY -> DRAW LIST (WORKS FOR BOTH WEBGL & 2D FALLBACK!)
+  // =========================================================================
+  function collectDrawCalls(now, S, T) {
+    const calls = [];
+    const push = (id, model, prog=1, mat=null) => { if (prog > 0.005) calls.push({ id, model, prog, mat }); };
+    const fullAll = state.preview;
+    const gridOut = !fullAll && S === 10 && T >= 4.0;
+
+    if (fullAll || S >= 1) {
+      const bz = (!fullAll && S===1) ? (1-easeOut(T/1.4))*110 : 0;
+      push('bracket', M4.translate(0,0,bz));
+      const blz = (!fullAll && S===1) ? (1-easeOut((T-1.1)/1.5))*52 : 0;
+      push('m6_bolts', M4.translate(0,0,bz+blz));
+    }
+    if (fullAll || S >= 2) {
+      const iy = (!fullAll && S===2) ? (1-easeOut(T/1.6))*200 : 0;
+      const im = M4.translate(0,iy,0);
+      ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi','inv_lcd','inv_handles','inv_heat','inv_bottom','inv_dc_ring','inv_mc4','inv_ac','inv_wifi','inv_gnd'].forEach(k=>push(k,im));
+      push('inv_m5', M4.translate((!fullAll && S===2)?(1-easeOut((T-1.6)/1.0))*40:0, iy, 0));
+      const dcA = (fullAll || S>8) ? Math.PI/2 : (S===8 ? easeOut((T-2.0)/0.8)*Math.PI/2 : 0);
+      push('inv_dc_handle', M4.multiply(im, M4.pivotRot(-172,-230,28,'y',dcA)));
+      push('inv_wifi_led', im, 1, (fullAll || S>8 || (S===8 && T>2.4)) ? MATS.led_g : MATS.dark);
+    }
+    if (fullAll || S >= 3) {
+      const bx = (!fullAll && S===3) ? -(1-easeOut(T/1.3))*170 : 0;
+      const bm = M4.translate(bx,0,0);
+      ['bat_white','bat_logo','bat_gray','bat_rbay','bat_pwr_btn','bat_dc','bat_pcs','bat_gnd','bat_lbay','bat_lvalve'].forEach(k=>push(k,bm));
+      const pOn = fullAll || S>8 || (S===8 && T>1.0);
+      push('bat_pwr_led', bm, 1, pOn ? MATS.led_b : MATS.dark);
+      for (let i=0;i<5;i++) push(`bat_soc_${i}`, bm, 1, (fullAll||S>8||(S===8&&T>1.2+i*0.22)) ? MATS.led_g : MATS.dark);
+      const bSw = (fullAll || S>8) ? Math.PI/2 : (S===8 ? easeOut(T/0.9)*Math.PI/2 : 0);
+      push('bat_lsw', M4.multiply(bm, M4.pivotRot(-471,-518,-21,'x',bSw)));
+      const pep = (!fullAll && S===3) ? easeOut((T-1.2)/1.5) : 1;
+      push('c_pe_inv', M4.identity(), pep); push('c_pe_bat', bm, pep);
+    }
+    if (fullAll || S >= 4) {
+      const ho = (!fullAll && S===4) ? -(1-easeOut(T/1.4))*70 : 0;
+      const hi = (!fullAll && S===4) ? -(1-easeOut((T-0.7)/1.4))*70 : 0;
+      push('bat_h2_out', M4.translate(ho,0,0)); push('bat_h2_in', M4.translate(hi,0,0));
+    }
+    if (fullAll || S >= 5) {
+      push('c_bat_pos', M4.identity(), (!fullAll && S===5)?easeOut(T/1.4):1);
+      push('c_bat_neg', M4.identity(), (!fullAll && S===5)?easeOut((T-0.6)/1.4):1);
+      push('c_bms',     M4.identity(), (!fullAll && S===5)?easeOut((T-1.3)/1.4):1);
+    }
+    if (fullAll || S >= 6) {
+      const p1 = (!fullAll && S===6)?easeOut(T/1.3):1, p2 = (!fullAll && S===6)?easeOut((T-0.7)/1.3):1;
+      push('c_pv1_pos', M4.identity(), p1); push('c_pv1_neg', M4.identity(), p1);
+      push('c_pv2_pos', M4.identity(), p2); push('c_pv2_neg', M4.identity(), p2);
+    }
+    if (fullAll || S >= 7) {
+      const qx = (!fullAll && S===7) ? (1-easeOut(T/1.2))*110 : 0;
+      const qm = M4.translate(qx,0,0);
+      ['qdc_box','qdc_hdr','qdc_brk'].forEach(k=>push(k,qm));
+      const epsUp = (fullAll || S>=9) ? 10 : -8;
+      const gridUp = (fullAll || S===9 || (S===10 && !gridOut)) ? 10 : -8;
+      push('qdc_tog_eps', M4.translate(qx,epsUp,0), 1, epsUp>0?MATS.led_g:MATS.red);
+      push('qdc_tog_grid', M4.translate(qx,gridUp,0), 1, gridUp>0?MATS.led_g:MATS.red);
+      const pe = (!fullAll && S===7)?easeOut((T-0.7)/1.5):1, pg = (!fullAll && S===7)?easeOut((T-1.6)/1.5):1;
+      push('c_eps_ph', M4.identity(), pe); push('c_eps_neu', M4.identity(), pe);
+      push('c_grid_ph', M4.identity(), pg); push('c_grid_neu', M4.identity(), pg);
+    }
+    if (fullAll || S === 10) {
+      const ph = (now*0.00055)%1;
+      const flow = (path, mat, rev=false) => {
+        for (let k=0;k<3;k++) {
+          let u=(ph+k/3)%1; if(rev) u=1-u;
+          const p = samplePolyline(path, u);
+          push('orb', M4.translate(p[0],p[1],p[2]), 1, mat);
+        }
+      };
+      flow(PATHS.pv1Pos, MATS.led_a, true);
+      flow(PATHS.epsPh, MATS.led_g, false);
+      if (gridOut) flow(PATHS.batPos, MATS.led_g, true);
+      else flow(PATHS.gridPh, MATS.led_b, true);
+    }
+    return { calls, gridOut };
+  }
+
+  function switchTo2DFallback() {
+    mode3d = '2d';
+    const fb = document.createElement('canvas');
+    fb.id = canvas.id;
+    fb.className = canvas.className;
+    fb.style.cssText = canvas.style.cssText;
+    fb.width = canvas.width;
+    fb.height = canvas.height;
+    canvas.replaceWith(fb);
+    canvas = fb;
+    gl = null;
+    ctx2d = fb.getContext('2d');
+    document.getElementById('engine-chip').textContent = '3D · Arraste p/ girar';
+  }
+
+  function renderWebGL(vp, eye, calls, S, now) {
+    gl.clearColor(...(state.isLight ? [0.92,0.94,0.96,1] : [0.085,0.10,0.135,1]));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // Explicitly disable attributes 1 & 2 before progL to avoid GL_INVALID_OPERATION!
+    gl.disableVertexAttribArray(locM.aNrm);
+    gl.disableVertexAttribArray(locM.aUv);
+    gl.useProgram(progL);
+    gl.uniformMatrix4fv(locL.uMvp, false, vp);
+    gl.enableVertexAttribArray(locL.aPos);
+    gl.uniform4fv(locL.uColor, state.isLight ? [0.60,0.68,0.78,0.45] : [0.35,0.45,0.60,0.25]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBufs.floor.b); gl.vertexAttribPointer(locL.aPos,3,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.LINES, 0, lineBufs.floor.count);
+    gl.uniform4fv(locL.uColor, state.isLight ? [0.68,0.76,0.84,0.34] : [0.30,0.40,0.52,0.16]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBufs.wall.b); gl.vertexAttribPointer(locL.aPos,3,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.LINES, 0, lineBufs.wall.count);
+    if (!state.preview && S === 1) {
+      const a = 0.45 + 0.45*Math.sin(now*0.005);
+      gl.uniform4fv(locL.uColor, state.isLight ? [0.02,0.45,0.82,a] : [0.22,0.74,0.97,a]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBufs.clear.b); gl.vertexAttribPointer(locL.aPos,3,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.LINES, 0, lineBufs.clear.count);
+    }
+
+    gl.useProgram(progM);
+    gl.uniform3fv(locM.uCam, eye);
+    gl.enableVertexAttribArray(locM.aPos);
+    gl.enableVertexAttribArray(locM.aNrm);
+    gl.enableVertexAttribArray(locM.aUv);
+    for (const c of calls) {
+      const g = gpu[c.id]; if (!g) continue;
+      const mat = c.mat || MATS[g.m.mat];
+      gl.uniformMatrix4fv(locM.uMvp, false, M4.multiply(vp, c.model));
+      gl.uniformMatrix4fv(locM.uModel, false, c.model);
+      gl.uniform4fv(locM.uColor, mat.rgba);
+      gl.uniform1f(locM.uMet, mat.met); gl.uniform1f(locM.uRgh, mat.rgh); gl.uniform1f(locM.uEm, mat.em || 0);
+      if (mat.tex && tex[mat.tex]) {
+        gl.uniform1f(locM.uUseTex, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[mat.tex]); gl.uniform1i(locM.uTex, 0);
+      } else gl.uniform1f(locM.uUseTex, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.pos); gl.vertexAttribPointer(locM.aPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.nrm); gl.vertexAttribPointer(locM.aNrm,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.uv);  gl.vertexAttribPointer(locM.aUv,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idx);
+      let cnt = g.count;
+      if (g.m.isTube && c.prog < 1) cnt = Math.max(0, Math.floor(clamp01(c.prog)*(g.m.rings-1))) * g.m.segs * 6;
+      if (cnt > 0) gl.drawElements(gl.TRIANGLES, cnt, gl.UNSIGNED_SHORT, 0);
+    }
+
+    if (!state.checkedErr) {
+      state.checkedErr = true;
+      if (gl.getError() !== 0) switchTo2DFallback();
+    }
+  }
+
+  // Software 3D Canvas 2D Fallback (guarantees visibility even without WebGL!)
+  function render2DFallback(vp, w, h, calls, S, now) {
+    if (!ctx2d) return;
+    ctx2d.fillStyle = state.isLight ? '#ebf0f5' : '#161a22';
+    ctx2d.fillRect(0, 0, w, h);
+
+    // Draw floor grid
+    ctx2d.strokeStyle = state.isLight ? 'rgba(100,120,145,0.28)' : 'rgba(110,140,180,0.18)';
+    ctx2d.lineWidth = 1;
+    for (let i=-1000; i<=1000; i+=250) {
+      const a=M4.project([i,-1114,-1000],vp,w,h), b=M4.project([i,-1114,1000],vp,w,h);
+      if (a&&b){ ctx2d.beginPath(); ctx2d.moveTo(a.x,a.y); ctx2d.lineTo(b.x,b.y); ctx2d.stroke(); }
+      const c=M4.project([-1000,-1114,i],vp,w,h), d=M4.project([1000,-1114,i],vp,w,h);
+      if (c&&d){ ctx2d.beginPath(); ctx2d.moveTo(c.x,c.y); ctx2d.lineTo(d.x,d.y); ctx2d.stroke(); }
+    }
+
+    const tris = [];
+    const L = [0.45, 0.62, 0.64];
+    for (const c of calls) {
+      const m = MESHES[c.id]; if (!m) continue;
+      const mat = c.mat || MATS[m.mat];
+      const mvp = M4.multiply(vp, c.model);
+      const maxIdx = (m.isTube && c.prog < 1) ? Math.max(0, Math.floor(clamp01(c.prog)*(m.rings-1)))*m.segs*6 : m.idx.length;
+      for (let t=0; t<maxIdx; t+=3) {
+        const i0=m.idx[t]*3, i1=m.idx[t+1]*3, i2=m.idx[t+2]*3;
+        const p0=M4.project([m.pos[i0],m.pos[i0+1],m.pos[i0+2]],mvp,w,h);
+        const p1=M4.project([m.pos[i1],m.pos[i1+1],m.pos[i1+2]],mvp,w,h);
+        const p2=M4.project([m.pos[i2],m.pos[i2+1],m.pos[i2+2]],mvp,w,h);
+        if (!p0||!p1||!p2) continue;
+        // Backface cull in 2D screen space
+        const cross = (p1.x-p0.x)*(p2.y-p0.y) - (p1.y-p0.y)*(p2.x-p0.x);
+        if (cross >= 0) continue;
+        const nx=m.nrm[i0], ny=m.nrm[i0+1], nz=m.nrm[i0+2];
+        const nd = Math.max(0, nx*L[0]+ny*L[1]+nz*L[2]);
+        const sh = Math.min(1.2, 0.42 + 0.65*nd + (mat.em||0)*0.45);
+        const r=Math.min(255,Math.round(mat.rgba[0]*255*sh));
+        const g=Math.min(255,Math.round(mat.rgba[1]*255*sh));
+        const b=Math.min(255,Math.round(mat.rgba[2]*255*sh));
+        tris.push({ z:(p0.z+p1.z+p2.z)/3, p0, p1, p2, col:`rgb(${r},${g},${b})` });
+      }
+    }
+    tris.sort((a,b) => b.z - a.z);
+    for (const tr of tris) {
+      ctx2d.fillStyle = tr.col;
+      ctx2d.beginPath(); ctx2d.moveTo(tr.p0.x,tr.p0.y); ctx2d.lineTo(tr.p1.x,tr.p1.y); ctx2d.lineTo(tr.p2.x,tr.p2.y); ctx2d.closePath(); ctx2d.fill();
+    }
+  }
+
+  let prevTs = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.08, (now - prevTs)/1000); prevTs = now;
+    const w = stage.clientWidth || 640, h = 290;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(1, Math.floor(w*dpr)), ch = Math.max(1, Math.floor(h*dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width=cw; canvas.height=ch; }
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (state.preview && !dragging && !reducedMotion) state.tYaw += dt * 0.28;
+    else if (state.playing) state.stepTime += dt;
+    else state.stepTime += dt * 0.35;
+
+    state.yaw += (state.tYaw - state.yaw)*0.10;
+    state.pitch += (state.tPitch - state.pitch)*0.10;
+    state.dist += (state.tDist - state.dist)*0.10;
+    for (let i=0;i<3;i++) state.pan[i] += (state.tPan[i]-state.pan[i])*0.10;
+
+    const cp=Math.cos(state.pitch), sp=Math.sin(state.pitch), cy=Math.cos(state.yaw), sy=Math.sin(state.yaw);
+    const eye = [state.pan[0]+state.dist*cp*sy, state.pan[1]+state.dist*sp, state.pan[2]+state.dist*cp*cy];
+    const vp = M4.multiply(M4.perspective(38*Math.PI/180, w/h, 15, 12000), M4.lookAt(eye, state.pan, [0,1,0]));
+
+    const S = state.step + 1, T = state.stepTime;
+    const { calls, gridOut } = collectDrawCalls(now, S, T);
+
+    // Dynamic LCD mode
+    let lcdMode = state.preview ? 'normal' : 'off';
+    if (!state.preview) {
+      if (S===8) lcdMode = T>2.0 ? 'boot' : 'off';
+      else if (S===9) lcdMode = ['lang','norm','mode','eps','start'][Math.min(4, Math.floor(T/2.0))];
+      else if (S===10) lcdMode = T<4.0 ? 'normal' : 'backup';
+    }
+    if (mode3d === 'webgl' && tex._up) tex._up(drawHmi(lcdMode), tex.hmi);
+
+    if (!state.preview && S===10 && gridOut && !state.relayDone) { state.relayDone=true; beep(880,180,0.05,0.09,'square'); }
+    if (!state.preview && S===8 && T>1.6 && !state.chimeDone) { state.chimeDone=true; beep(523,659,0.16,0.06,'sine'); }
+
+    const stPill = document.getElementById('badge-status');
+    if (state.preview) {
+      stPill.classList.remove('hidden'); stPill.textContent = '● 220V EPS';
+      stPill.style.background = '#15803d'; stPill.style.color = '#ffffff';
+    } else if (S === 10) {
+      stPill.classList.remove('hidden');
+      stPill.textContent = gridOut ? '⚡ BACKUP < 20 ms' : '● REDE NORMAL';
+      stPill.style.background = gridOut ? '#ea580c' : '#15803d'; stPill.style.color = '#ffffff';
+    } else stPill.classList.add('hidden');
+
+    if (mode3d === 'webgl' && gl) {
+      gl.viewport(0, 0, cw, ch);
+      renderWebGL(vp, eye, calls, S, now);
+    } else {
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      render2DFallback(vp, w, h, calls, S, now);
+    }
+
+    // Active step callout
+    const co = document.getElementById('callout');
+    if (!state.preview) {
+      const pt = M4.project(STEPS[state.step].calloutPos, vp, w, h);
+      if (pt && pt.x>42 && pt.x<w-42 && pt.y>36 && pt.y<h-22) {
+        co.style.left = `${pt.x.toFixed(1)}px`; co.style.top = `${pt.y.toFixed(1)}px`;
+        co.classList.remove('hidden');
+      } else co.classList.add('hidden');
+    } else co.classList.add('hidden');
+
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); document.getElementById('btn-play').click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); document.getElementById('btn-next').click(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); document.getElementById('btn-prev').click(); }
+    else if (e.key === 'm' || e.key === 'M') {
+      document.getElementById('btn-voice').click();
+    } else if (e.key === 'r' || e.key === 'R') {
+      state.preview = false; setStep(state.step, state.playing);
+    }
+  });
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
