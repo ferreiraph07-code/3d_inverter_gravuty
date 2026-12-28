@@ -240,16 +240,18 @@ def add_tube_polyline(mesh: MeshPart, pts: List[Vec3], radius: float, segs: int 
 def get_materials() -> Dict[str, Material]:
     return {
         "chassis_white": Material("chassis_white", (0.945, 0.955, 0.968, 1.0), metallic=0.06, roughness=0.38),
+        "chassis_charcoal": Material("chassis_charcoal", (0.208, 0.227, 0.251, 1.0), metallic=0.28, roughness=0.44),
         "faceplate_white": Material("faceplate_white", (0.97, 0.976, 0.985, 1.0), metallic=0.04, roughness=0.30),
-        "heatsink_aluminum": Material("heatsink_aluminum", (0.36, 0.39, 0.43, 1.0), metallic=0.78, roughness=0.42),
+        "heatsink_aluminum": Material("heatsink_aluminum", (0.32, 0.35, 0.39, 1.0), metallic=0.78, roughness=0.42),
         "battery_gray_shell": Material("battery_gray_shell", (0.42, 0.44, 0.48, 1.0), metallic=0.35, roughness=0.44),
-        "hmi_bezel": Material("hmi_bezel", (0.18, 0.19, 0.21, 1.0), metallic=0.05, roughness=0.35),
+        "hmi_bezel": Material("hmi_bezel", (0.08, 0.085, 0.095, 1.0), metallic=0.05, roughness=0.28),
         "lcd_yellowgreen": Material("lcd_yellowgreen", (0.46, 0.58, 0.10, 1.0), metallic=0.08, roughness=0.22),
         "weg_blue": Material("weg_blue", (0.00, 0.34, 0.62, 1.0), metallic=0.05, roughness=0.35),
         "mc4_indigo": Material("mc4_indigo", (0.15, 0.24, 0.56, 1.0), metallic=0.08, roughness=0.42),
+        "grid_violet": Material("grid_violet", (0.36, 0.32, 0.64, 1.0), metallic=0.06, roughness=0.42),
         "dark_plastic": Material("dark_plastic", (0.11, 0.12, 0.135, 1.0), metallic=0.03, roughness=0.52),
         "handle_rubber": Material("handle_rubber", (0.15, 0.16, 0.18, 1.0), metallic=0.0, roughness=0.75),
-        "steel_galvanized": Material("steel_galvanized", (0.72, 0.76, 0.80, 1.0), metallic=0.85, roughness=0.30),
+        "steel_galvanized": Material("steel_galvanized", (0.76, 0.80, 0.84, 1.0), metallic=0.86, roughness=0.26),
         "screw_dark": Material("screw_dark", (0.16, 0.17, 0.19, 1.0), metallic=0.75, roughness=0.35),
         "led_green": Material("led_green", (0.14, 0.88, 0.38, 1.0), metallic=0.0, roughness=0.18),
         "led_blue": Material("led_blue", (0.18, 0.64, 0.98, 1.0), metallic=0.0, roughness=0.18),
@@ -269,21 +271,21 @@ def build_inverter_parts() -> List[MeshPart]:
     """Build exact 434 x 418 x 185 mm WEG SIW200H M050 W00 inverter (centered at 0,0,0)."""
     parts: List[MeshPart] = []
 
-    # 1. Main White Enclosure Body (434 x 418 mm, Z = -26 .. +84)
-    p_body = MeshPart("01_Chassis_White_Body", "chassis_white")
-    add_rounded_extrusion_z(p_body, 0, 0, -26.0, 84.0, 434.0, 418.0, 16.0, bevel_front=3.0, bevel_back=2.0, segs=10)
+    # 1. Main Charcoal/Slate Enclosure Body (434 x 418 mm, Z = -26 .. +72)
+    p_body = MeshPart("01_Chassis_Charcoal_Body", "chassis_charcoal")
+    add_rounded_extrusion_z(p_body, 0, 0, -26.0, 72.0, 434.0, 418.0, 16.0, bevel_front=2.0, bevel_back=2.0, segs=10)
     parts.append(p_body)
 
-    # 2. Front Stepped Faceplate (424 x 408 mm, Z = +83.5 .. +92.5)
+    # 2. Front White Cover (432 x 416 mm, Z = +72 .. +92.5)
     p_front = MeshPart("02_Front_Faceplate", "faceplate_white")
-    add_rounded_extrusion_z(p_front, 0, 0, 83.5, 92.5, 424.0, 408.0, 13.0, bevel_front=2.5, bevel_back=0.0, segs=10)
+    add_rounded_extrusion_z(p_front, 0, 0, 72.0, 92.5, 432.0, 416.0, 15.0, bevel_front=3.0, bevel_back=0.0, segs=10)
     parts.append(p_front)
 
-    # 3. Four Corner Front Fastener Screws
-    p_screws = MeshPart("03_Front_Corner_Screws", "screw_dark")
+    # 3. Four Corner Stainless Hex Socket Screws
+    p_screws = MeshPart("03_Front_Corner_Screws", "steel_galvanized")
     for sx in (-193.0, 193.0):
         for sy in (-185.0, 185.0):
-            add_cylinder_z(p_screws, sx, sy, 91.5, 93.4, 4.6, segs=16)
+            add_cylinder_z(p_screws, sx, sy, 91.5, 93.6, 4.8, segs=16)
     parts.append(p_screws)
 
     # 4. WEG Logo Badge
@@ -326,15 +328,18 @@ def build_inverter_parts() -> List[MeshPart]:
             add_box(p_handles, side * 218.2, ry, 22.0, 2.0, 6.0, 22.0)
     parts.append(p_handles)
 
-    # 7. Rear Die-Cast Aluminum Chassis & 25 Vertical Natural-Convection Heatsink Fins
+    # 7. Rear Die-Cast Aluminum Chassis, Vertical Fins (Top 72%) + 4-Lobe Choke Housing
     p_heat = MeshPart("12_Rear_Heatsink_Aluminum", "heatsink_aluminum")
     add_rounded_extrusion_z(p_heat, 0.0, 0.0, -52.0, -25.5, 424.0, 408.0, 12.0, bevel_back=2.0, segs=8)
     num_fins = 25
     for i in range(num_fins):
         fx = -200.0 + 400.0 * (i / (num_fins - 1))
-        fin_h = 368.0 if 105.0 <= fx <= 185.0 else 396.0
-        fin_cy = 14.0 if 105.0 <= fx <= 185.0 else 0.0
-        add_box(p_heat, fx, fin_cy, -52.0 - 40.5 / 2.0, 3.6, fin_h, 40.5)
+        fy_top = 198.0
+        fy_bot = -50.0 if 105.0 <= fx <= 185.0 else -76.0
+        add_box(p_heat, fx, (fy_top + fy_bot) / 2.0, -52.0 - 40.5 / 2.0, 3.6, fy_top - fy_bot, 40.5)
+    for lx in (-152.0, -88.0, -24.0, 40.0):
+        add_rounded_extrusion_z(p_heat, lx, -138.0, -86.0, -50.0, 52.0, 114.0, 14.0, bevel_front=3.0, bevel_back=2.0, segs=8)
+    add_rounded_extrusion_z(p_heat, 148.0, -124.0, -84.0, -50.0, 86.0, 134.0, 10.0, bevel_front=2.0, bevel_back=2.0, segs=8)
     for side in (-1.0, 1.0):
         add_box(p_heat, side * 204.0, 138.0, -76.5, 14.0, 28.0, 32.0)
     parts.append(p_heat)
@@ -350,45 +355,44 @@ def build_inverter_parts() -> List[MeshPart]:
         add_cylinder_z(p_bracket, bx, by, -104.0, -95.0, 6.5, segs=6)
     parts.append(p_bracket)
 
-    # 9. Bottom Terminal Bulkhead Plate (silver-gray brushed finish per real photo p13)
-    p_bottom_plate = MeshPart("14_Bottom_Terminal_Bulkhead", "steel_galvanized")
+    # 9. Bottom Terminal Bulkhead Plate (dark charcoal chassis per real photo IMG_9281)
+    p_bottom_plate = MeshPart("14_Bottom_Terminal_Bulkhead", "chassis_charcoal")
     add_box(p_bottom_plate, 0.0, -208.5, 25.0, 396.0, 4.0, 86.0)
     parts.append(p_bottom_plate)
 
-    # 10. Terminal A: Interruptor CC (DC Isolator Switch)
+    # 10. Terminal A: Interruptor CC (DC Isolator Switch, no red ring)
     p_dc_sw = MeshPart("15_Terminal_A_DC_Switch", "dark_plastic")
     add_cylinder_y(p_dc_sw, -172.0, -225.0, -209.0, 28.0, 19.0, 20.0, segs=24)
     add_box(p_dc_sw, -172.0, -233.0, 28.0, 42.0, 16.0, 13.0)
     parts.append(p_dc_sw)
 
-    p_dc_ring = MeshPart("15b_DC_Switch_Ring", "cable_red")
-    add_cylinder_y(p_dc_ring, -172.0, -214.0, -209.0, 28.0, 21.0, 21.0, segs=24)
-    parts.append(p_dc_ring)
-
-    # 11. Terminals B, C, D: REAL Blue-Indigo PV1, PV2, Battery MC4 Connectors (per guide p07 & p13!)
-    p_mc4_blue = MeshPart("16_Terminals_BCD_Blue_MC4", "mc4_indigo")
+    # 11. Terminals B, C (Black PV1, PV2 MC4) & D (Blue-Indigo Battery MC4)
+    p_mc4_pv = MeshPart("16_Terminals_BC_Black_PV_MC4", "dark_plastic")
+    p_mc4_blue = MeshPart("16c_Terminal_D_Blue_BAT_MC4", "mc4_indigo")
     p_mc4_nuts = MeshPart("16b_Terminals_BCD_LockNuts", "dark_plastic")
-    for cx in (-132.0, -106.0, -80.0):
+    for cx in (-132.0, -106.0):
         for cz in (42.0, 12.0):
-            add_cylinder_y(p_mc4_blue, cx, -220.0, -209.0, cz, 9.8, 10.2, segs=16)
-            add_cylinder_y(p_mc4_blue, cx, -236.0, -220.0, cz, 7.6, 8.6, segs=16)
+            add_cylinder_y(p_mc4_pv, cx, -220.0, -209.0, cz, 9.8, 10.2, segs=16)
+            add_cylinder_y(p_mc4_pv, cx, -236.0, -220.0, cz, 7.6, 8.6, segs=16)
             add_cylinder_y(p_mc4_nuts, cx, -244.0, -235.0, cz, 8.8, 9.0, segs=6)
-    parts.extend([p_mc4_blue, p_mc4_nuts])
+    for cz in (42.0, 12.0):
+        add_cylinder_y(p_mc4_blue, -80.0, -220.0, -209.0, cz, 9.8, 10.2, segs=16)
+        add_cylinder_y(p_mc4_blue, -80.0, -236.0, -220.0, cz, 7.6, 8.6, segs=16)
+        add_cylinder_y(p_mc4_nuts, -80.0, -244.0, -235.0, cz, 8.8, 9.0, segs=6)
+    parts.extend([p_mc4_pv, p_mc4_blue, p_mc4_nuts])
 
-    # 12. Terminals E (METER/CT/RS485 hinged black cap per p13!) & K (BMS waterproof gland)
+    # 12. Terminals E (METER/CT/RS485) & K (BMS) & ANTENNA
     p_comm = MeshPart("17_Terminals_EK_Meter_BMS", "dark_plastic")
-    # E: Matte-black rectangular flip-cap enclosure (matching p13 red box!)
     add_box(p_comm, -50.0, -219.0, 24.0, 28.0, 20.0, 28.0)
     add_box(p_comm, -50.0, -230.0, 24.0, 24.0, 4.0, 24.0)
-    # K: BMS circular RJ45 waterproof gland (upper/front row)
     add_cylinder_y(p_comm, -22.0, -226.0, -209.0, 44.0, 11.0, 12.0, segs=18)
     add_cylinder_y(p_comm, -22.0, -234.0, -226.0, 44.0, 9.2, 9.8, segs=6)
+    add_cylinder_y(p_comm, -22.0, -222.0, -209.0, 14.0, 7.0, 7.5, segs=12)
     parts.append(p_comm)
 
-    # 13. Terminal F: Sculpted WEG Wi-Fi / 4G Monitoring Stick (matching real photo p13!)
+    # 13. Terminal F: Sculpted WEG Wi-Fi / 4G Monitoring Stick
     p_wifi = MeshPart("18_Terminal_F_WiFi_Dongle", "dark_plastic")
     add_cylinder_y(p_wifi, 6.0, -222.0, -209.0, 20.0, 12.5, 13.5, segs=20)
-    # Beveled wide black dongle body
     add_rounded_extrusion_z(p_wifi, 6.0, -260.0, 9.0, 31.0, 38.0, 74.0, 7.0, bevel_front=2.0, bevel_back=2.0, segs=6)
     parts.append(p_wifi)
 
@@ -396,29 +400,31 @@ def build_inverter_parts() -> List[MeshPart]:
     add_box(p_wifi_lbl, 6.0, -260.0, 31.3, 24.0, 30.0, 0.5)
     parts.append(p_wifi_lbl)
 
-    # 14. Terminals G, H, L, M: 4-Screw Brushed Plate + Hex Cable Glands (per p13!)
-    p_comm_plate = MeshPart("19_Terminals_GHLM_Plate", "steel_galvanized")
+    # 14. Terminals G, H, L, M: Dark-gray Plate + Hex Cable Glands
+    p_comm_plate = MeshPart("19_Terminals_GHLM_Plate", "chassis_charcoal")
     add_box(p_comm_plate, 58.0, -211.0, 28.0, 56.0, 4.0, 54.0)
     parts.append(p_comm_plate)
 
     p_ghlm = MeshPart("19b_Terminals_GHLM_Glands", "dark_plastic")
-    add_cylinder_y(p_ghlm, 44.0, -221.0, -212.0, 40.0, 8.2, 8.8, segs=16)  # L breather valve
-    add_cylinder_y(p_ghlm, 70.0, -228.0, -212.0, 40.0, 9.0, 9.5, segs=6)   # M DRM hex gland
-    add_cylinder_y(p_ghlm, 44.0, -228.0, -212.0, 16.0, 9.0, 9.5, segs=6)   # G PARALLEL1 hex gland
-    add_cylinder_y(p_ghlm, 70.0, -228.0, -212.0, 16.0, 9.0, 9.5, segs=6)   # H PARALLEL2 hex gland
+    add_cylinder_y(p_ghlm, 44.0, -221.0, -212.0, 40.0, 8.2, 8.8, segs=16)
+    add_cylinder_y(p_ghlm, 70.0, -228.0, -212.0, 40.0, 9.0, 9.5, segs=6)
+    add_cylinder_y(p_ghlm, 44.0, -228.0, -212.0, 16.0, 9.0, 9.5, segs=6)
+    add_cylinder_y(p_ghlm, 70.0, -228.0, -212.0, 16.0, 9.0, 9.5, segs=6)
     parts.append(p_ghlm)
 
-    # 15. Terminals I (EPS) & J (REDE / Grid AC) with hexagonal flange per p13
+    # 15. Terminals I (EPS) & J (REDE / Grid AC with violet collar)
     p_ac = MeshPart("20_Terminals_IJ_EPS_Grid_AC", "dark_plastic")
-    # I: EPS hex flange + circular socket
     add_cylinder_y(p_ac, 116.0, -217.0, -209.0, 28.0, 21.0, 21.5, segs=6)
     add_cylinder_y(p_ac, 116.0, -242.0, -217.0, 28.0, 15.5, 16.5, segs=22)
-    # J: REDE hex flange + field-wireable AC plug
     add_cylinder_y(p_ac, 162.0, -217.0, -209.0, 28.0, 21.5, 22.0, segs=6)
     add_cylinder_y(p_ac, 162.0, -264.0, -217.0, 28.0, 16.0, 17.0, segs=22)
     add_cylinder_y(p_ac, 162.0, -278.0, -264.0, 28.0, 17.5, 17.5, segs=8)
     add_cylinder_y(p_ac, 162.0, -296.0, -278.0, 28.0, 11.5, 15.5, segs=20)
     parts.append(p_ac)
+
+    p_grid_collar = MeshPart("20b_GRID_Violet_Collar", "grid_violet")
+    add_cylinder_y(p_grid_collar, 162.0, -223.0, -216.0, 28.0, 18.8, 19.2, segs=18)
+    parts.append(p_grid_collar)
 
     # 16. Terminal N: Parafuso de Aterramento (PE Ground Screw on Right Side)
     p_gnd = MeshPart("21_Terminal_N_Ground_PE", "brass")

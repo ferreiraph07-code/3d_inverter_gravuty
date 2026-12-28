@@ -256,7 +256,7 @@
       title: 'Cabos de Potência CC (8 AWG) e BMS da Bateria',
       meta: 'Cabo 8 AWG (6 mm descascados) · D (BAT+/-) → DC+/DC- · K (BMS) → PCS COM',
       callout: 'BAT+/BAT- (8 AWG) + BMS (PCS)',
-      calloutPos: [15, -540, 10],
+      calloutPos: [78, -545, 25],
       cam: { yaw: 0.88, pitch: -0.14, dist: 960, pan: [-40, -380, 15] },
       fallbackMs: 9200,
       lcd: 'off',
@@ -271,7 +271,7 @@
       cam: { yaw: -0.26, pitch: -0.96, dist: 580, pan: [-95, -170, 20] },
       fallbackMs: 8600,
       lcd: 'off',
-      narration: 'Passo 6: confirme que o interruptor CC está desligado. Utilize cabo solar 12 AWG com seis milímetros descascados nos conectores MC4 azuis PV1 e PV2. Verifique a polaridade, garanta tensão de circuito aberto abaixo de seiscentos volts e nunca aterre os polos positivo ou negativo dos módulos.'
+      narration: 'Passo 6: confirme que o interruptor CC está desligado. Utilize cabo solar 12 AWG com seis milímetros descascados nos conectores MC4 pretos PV1 e PV2. Verifique a polaridade, garanta tensão de circuito aberto abaixo de seiscentos volts e nunca aterre os polos positivo ou negativo dos módulos.'
     },
     {
       id: 7, short: 'CA EPS & REDE',
@@ -300,8 +300,8 @@
       title: 'Parametrização no LCD (Modo Backup + UPS)',
       meta: 'OK 3s → PT-BR → NBR-220_BR2022 → Senha 0000 → BACKUP → UPS <20ms / 220V / 60Hz',
       callout: 'LCD: Modo BACKUP · UPS < 20 ms',
-      calloutPos: [0, -25, 98],
-      cam: { yaw: 0.0, pitch: -0.04, dist: 470, pan: [0, -52, 95] },
+      calloutPos: [0, -10, 98],
+      cam: { yaw: 0.0, pitch: -0.02, dist: 600, pan: [0, -75, 95] },
       fallbackMs: 12200,
       lcd: 'cycle',
       narration: 'Passo 9: no display frontal, segure OK por três segundos. Selecione idioma Português, ajuste data e hora e escolha a norma NBR-220 BR2022. No menu Config, digite a senha zero zero zero zero. Em Modo de Trabalho, selecione Backup, disponível com firmware atualizado; se usar o portal WEG PV Cloud, ajuste Minimum SoC On-Grid para cem por cento. Em Fora da Rede, defina Saída EPS em Modo UPS, com comutação abaixo de vinte milissegundos, sessenta hertz e duzentos e vinte volts. Por fim, dê o comando INICIAR e ligue o disjuntor da rede.'
@@ -373,7 +373,25 @@
     }
   };
 
-  function samplePolyline(pts, t) {
+  function subdividePolyline(rawPts, stepsPerSeg = 8) {
+    if (rawPts.length <= 2) return rawPts;
+    const out = [rawPts[0]];
+    for (let i = 0; i < rawPts.length - 1; i++) {
+      const p0 = rawPts[Math.max(0, i - 1)];
+      const p1 = rawPts[i];
+      const p2 = rawPts[i + 1];
+      const p3 = rawPts[Math.min(rawPts.length - 1, i + 2)];
+      for (let k = 1; k <= stepsPerSeg; k++) {
+        const t = k / stepsPerSeg, t2 = t * t, t3 = t2 * t;
+        const cr = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])]);
+      }
+    }
+    return out;
+  }
+
+  function samplePolyline(rawPts, t) {
+    const pts = subdividePolyline(rawPts, 8);
     let total = 0; const segs = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const d = Math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1], pts[i+1][2]-pts[i][2]);
@@ -392,18 +410,6 @@
       dist -= segs[i];
     }
     return pts[0];
-  }
-
-  function subdividePolyline(pts, stepsPerSeg = 6) {
-    const out = [pts[0]];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i+1];
-      for (let k = 1; k <= stepsPerSeg; k++) {
-        const u = k / stepsPerSeg;
-        out.push([a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u]);
-      }
-    }
-    return out;
   }
 
   // =========================================================================
@@ -449,6 +455,14 @@
     addTexturedBottomQuad(cx, cy, cz, w, d) {
       const hw = w/2, hd = d/2;
       this.addQuad([cx-hw,cy,cz-hd],[cx+hw,cy,cz-hd],[cx+hw,cy,cz+hd],[cx-hw,cy,cz+hd],[0,-1,0],[[0,1],[1,1],[1,0],[0,0]]);
+    }
+    addTexturedSideQuad(x, cy, cz, d, h, dir = 1) {
+      const hd = d/2, hh = h/2;
+      if (dir >= 0) {
+        this.addQuad([x,cy-hh,cz+hd],[x,cy-hh,cz-hd],[x,cy+hh,cz-hd],[x,cy+hh,cz+hd],[1,0,0],[[0,1],[1,1],[1,0],[0,0]]);
+      } else {
+        this.addQuad([x,cy-hh,cz-hd],[x,cy-hh,cz+hd],[x,cy+hh,cz+hd],[x,cy+hh,cz-hd],[-1,0,0],[[0,1],[1,1],[1,0],[0,0]]);
+      }
     }
     addRoundedExtrusionZ(cx, cy, z0, z1, w, h, r, bf = 0, bb = 0, segs = 8) {
       const prof = (pw, ph, pr) => {
@@ -558,19 +572,25 @@
   // =========================================================================
   const MATERIALS = {
     chassis_white:     { rgba: [0.945, 0.955, 0.968, 1], metallic: 0.06, roughness: 0.36 },
+    chassis_charcoal:  { rgba: [0.208, 0.227, 0.251, 1], metallic: 0.28, roughness: 0.44 },
     faceplate_white:   { rgba: [0.972, 0.978, 0.988, 1], metallic: 0.04, roughness: 0.28 },
-    heatsink_aluminum: { rgba: [0.36, 0.39, 0.43, 1], metallic: 0.78, roughness: 0.42 },
+    heatsink_aluminum: { rgba: [0.32, 0.35, 0.39, 1], metallic: 0.78, roughness: 0.42 },
     battery_gray:      { rgba: [0.40, 0.42, 0.46, 1], metallic: 0.35, roughness: 0.44 },
-    hmi_bezel:         { rgba: [0.17, 0.18, 0.20, 1], metallic: 0.05, roughness: 0.35 },
+    hmi_bezel:         { rgba: [0.08, 0.085, 0.095, 1], metallic: 0.05, roughness: 0.28 },
     hmi_face_tex:      { rgba: [1, 1, 1, 1], metallic: 0.04, roughness: 0.22, tex: 'hmi' },
     weg_logo_tex:      { rgba: [1, 1, 1, 1], metallic: 0.02, roughness: 0.30, tex: 'weg' },
-    bottom_silk_tex:   { rgba: [1, 1, 1, 1], metallic: 0.25, roughness: 0.42, tex: 'bottom' },
+    bottom_silk_tex:   { rgba: [1, 1, 1, 1], metallic: 0.22, roughness: 0.46, tex: 'bottom' },
+    side_right_tex:    { rgba: [1, 1, 1, 1], metallic: 0.04, roughness: 0.36, tex: 'side_right' },
+    side_left_tex:     { rgba: [1, 1, 1, 1], metallic: 0.04, roughness: 0.36, tex: 'side_left' },
     wifi_qr_tex:       { rgba: [1, 1, 1, 1], metallic: 0.02, roughness: 0.35, tex: 'wifiqr' },
     qdc_backup_tex:    { rgba: [1, 1, 1, 1], metallic: 0.04, roughness: 0.35, tex: 'qdc_backup' },
     mc4_indigo:        { rgba: [0.15, 0.24, 0.56, 1], metallic: 0.08, roughness: 0.42 },
+    grid_violet:       { rgba: [0.36, 0.32, 0.64, 1], metallic: 0.06, roughness: 0.42 },
+    conduit_gray:      { rgba: [0.46, 0.49, 0.53, 1], metallic: 0.12, roughness: 0.48 },
+    h2_accent:         { rgba: [0.16, 0.54, 0.88, 1], metallic: 0.08, roughness: 0.36 },
     dark_plastic:      { rgba: [0.11, 0.12, 0.135, 1], metallic: 0.04, roughness: 0.52 },
     handle_rubber:     { rgba: [0.15, 0.16, 0.18, 1], metallic: 0.0, roughness: 0.75 },
-    steel_galvanized:  { rgba: [0.72, 0.76, 0.80, 1], metallic: 0.84, roughness: 0.30 },
+    steel_galvanized:  { rgba: [0.76, 0.80, 0.84, 1], metallic: 0.86, roughness: 0.26 },
     screw_dark:        { rgba: [0.15, 0.16, 0.18, 1], metallic: 0.75, roughness: 0.35 },
     cable_red:         { rgba: [0.82, 0.14, 0.14, 1], metallic: 0.05, roughness: 0.44 },
     cable_blue:        { rgba: [0.10, 0.48, 0.88, 1], metallic: 0.05, roughness: 0.44 },
@@ -595,25 +615,28 @@
     return c;
   }
 
-  const hmiCanvas = document.createElement('canvas'); hmiCanvas.width = 512; hmiCanvas.height = 608;
+  const hmiCanvas = document.createElement('canvas'); hmiCanvas.width = 1024; hmiCanvas.height = 1216;
   let lastLcdKey = '';
   function drawHmiCanvas(screen = 'off') {
     if (screen === lastLcdKey) return hmiCanvas;
     lastLcdKey = screen;
     const ctx = hmiCanvas.getContext('2d');
-    ctx.fillStyle = '#242220'; ctx.fillRect(0, 0, 512, 608);
-    ctx.fillStyle = '#151412'; ctx.fillRect(68, 92, 376, 224);
+    ctx.save();
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#141517'; ctx.fillRect(0, 0, 512, 608);
+    // Recessed horizontal 16:9 LCD bezel (matches IMG_9331.JPG)
+    ctx.fillStyle = '#0d0e10'; ctx.fillRect(58, 108, 396, 206);
 
     if (screen === 'off') {
-      ctx.fillStyle = '#25271e'; ctx.fillRect(76, 100, 360, 208);
+      ctx.fillStyle = '#1f2318'; ctx.fillRect(68, 118, 376, 186);
     } else {
-      const grad = ctx.createLinearGradient(76, 100, 76, 308);
-      grad.addColorStop(0, '#8ba818'); grad.addColorStop(1, '#6f8910');
-      ctx.fillStyle = grad; ctx.fillRect(76, 100, 360, 208);
+      const grad = ctx.createLinearGradient(68, 118, 68, 304);
+      grad.addColorStop(0, '#8ead1a'); grad.addColorStop(1, '#6f8b10');
+      ctx.fillStyle = grad; ctx.fillRect(68, 118, 376, 186);
       ctx.fillStyle = 'rgba(0,0,0,0.06)';
-      for (let y = 104; y < 304; y += 6) ctx.fillRect(76, y, 360, 1);
+      for (let y = 122; y < 302; y += 5) ctx.fillRect(68, y, 376, 1);
 
-      ctx.fillStyle = '#182006'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#141c05'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       const lines = {
         boot:   ['==SIW200H M050==', 'Inicializando...', 'Verificando BMS', 'Aguarde...'],
         lang:   ['===Idioma/Hora==', '> Português', '  24/12/2026', '  Segure OK (3s)'],
@@ -624,15 +647,15 @@
         normal: ['==REDE NORMAL===', 'BAT: 100%  STANDBY', 'FV: 360V  2.4 kW', 'EPS: 220V  60Hz'],
         backup: ['==MODO BACKUP===', 'REDE CA: AUSENTE', 'BAT -> EPS: <20ms', 'CARGA: 220V ON!'],
       }[screen] || ['', '', '', ''];
-      ctx.font = 'bold 25px monospace'; ctx.fillText(lines[0], 88, 140);
-      ctx.font = 'bold 24px monospace'; ctx.fillText(lines[1], 90, 188);
-      ctx.fillText(lines[2], 90, 232); ctx.fillText(lines[3], 90, 276);
+      ctx.font = 'bold 25px monospace'; ctx.fillText(lines[0], 82, 152);
+      ctx.font = 'bold 24px monospace'; ctx.fillText(lines[1], 84, 196);
+      ctx.fillText(lines[2], 84, 238); ctx.fillText(lines[3], 84, 280);
     }
 
-    // Status LEDs row
+    // Status LEDs row (!, Wi-Fi, Play)
     const active = screen !== 'off';
     ctx.textAlign = 'center';
-    ctx.fillStyle = screen === 'backup' ? '#f59e0b' : '#553333';
+    ctx.fillStyle = screen === 'backup' ? '#f59e0b' : '#4a3030';
     ctx.font = 'bold 34px sans-serif'; ctx.fillText('!', 150, 382);
 
     ctx.save();
@@ -650,35 +673,93 @@
     ctx.beginPath(); ctx.moveTo(352, 358); ctx.lineTo(376, 372); ctx.lineTo(352, 386); ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(92, 418); ctx.lineTo(420, 418); ctx.stroke();
+    // Thin divider line + 4 white touch buttons (Up, Down, Check, Back)
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(88, 418); ctx.lineTo(424, 418); ctx.stroke();
 
-    ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(128,494); ctx.lineTo(128,454); ctx.moveTo(114,468); ctx.lineTo(128,454); ctx.lineTo(142,468); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(212,454); ctx.lineTo(212,494); ctx.moveTo(198,480); ctx.lineTo(212,494); ctx.lineTo(226,480); ctx.stroke();
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 6.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(128,494); ctx.lineTo(128,454); ctx.lineTo(114,468); ctx.moveTo(128,454); ctx.lineTo(142,468); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(212,454); ctx.lineTo(212,494); ctx.lineTo(198,480); ctx.moveTo(212,494); ctx.lineTo(226,480); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(282,476); ctx.lineTo(294,490); ctx.lineTo(316,460); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(398,462); ctx.lineTo(398,478); ctx.lineTo(370,478); ctx.moveTo(382,466); ctx.lineTo(370,478); ctx.lineTo(382,490); ctx.stroke();
+    ctx.restore();
     return hmiCanvas;
   }
 
   function makeBottomSilkCanvas() {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#c8cdd3'; ctx.fillRect(0, 0, 1024, 256);
+    ctx.fillStyle = '#2d3238'; ctx.fillRect(0, 0, 1024, 256);
     const mx = x => ((x + 198) / 396) * 1024;
     const mz = z => ((68 - z) / 86) * 256;
-    ctx.fillStyle = '#1e242b'; ctx.textAlign = 'center';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('DC SWITCH', mx(-172), mz(-2));
-    ctx.fillText('PV1', mx(-132), mz(-6));
-    ctx.fillText('PV2', mx(-106), mz(-6));
-    ctx.fillText('BAT', mx(-80), mz(-6));
-    ctx.fillText('BMS', mx(-22), mz(12));
-    ctx.fillText('WiFi/4G', mx(6), mz(-8));
-    ctx.fillText('EPS', mx(116), mz(-6));
-    ctx.fillText('GRID', mx(162), mz(-6));
-    ctx.font = 'bold 20px monospace';
+    ctx.fillStyle = '#e5e7eb'; ctx.textAlign = 'center';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('OFF', mx(-192), mz(28));
+    ctx.fillText('ON', mx(-172), mz(56));
+    ctx.fillText('DC SWITCH', mx(-172), mz(-5));
+    ctx.fillText('PV1', mx(-132), mz(-7));
+    ctx.fillText('PV2', mx(-106), mz(-7));
+    ctx.fillText('BAT', mx(-80), mz(-7));
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('METER/CT', mx(-50), mz(-4));
+    ctx.fillText('BMS', mx(-22), mz(60));
+    ctx.fillText('ANTENNA', mx(-22), mz(-5));
+    ctx.fillText('PARALLEL', mx(32), mz(60));
+    ctx.fillText('DRM', mx(48), mz(-5));
+    ctx.fillText('LAN', mx(84), mz(60));
+    ctx.fillText('WiFi/4G/USB', mx(84), mz(-5));
+    ctx.fillText('EPS', mx(132), mz(60));
+    ctx.fillText('GRID', mx(162), mz(-5));
+    ctx.font = 'bold 18px monospace';
     for (const cx of [-132, -106, -80]) { ctx.fillText('+', mx(cx), mz(58)); ctx.fillText('-', mx(cx), mz(26)); }
+    return c;
+  }
+
+  function makeRightLabelCanvas() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#00579d'; ctx.fillRect(0, 0, 512, 74);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('weg', 24, 48);
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'right';
+    ctx.fillText('SIW200H M050 W00', 488, 46);
+    ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left'; ctx.font = 'bold 19px sans-serif';
+    const rows = [
+      'Inversor Híbrido Monofásico 5 kW',
+      'Tensão Máx. CC (FV): 550 Vcc',
+      'Faixa MPPT: 90 - 520 Vcc | 2 MPPTs',
+      'Bateria HV: 100 - 500 Vcc (WEG LiFePO4)',
+      'Saída CA / EPS: 220 Vca | 60 Hz | 22,7 A',
+      'Grau de Proteção: IP65 | NBR 16149',
+    ];
+    rows.forEach((r, i) => ctx.fillText(r, 24, 128 + i * 44));
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.strokeRect(24, 404, 464, 84);
+    ctx.font = 'bold 22px monospace'; ctx.fillText('CE  INMETRO  IP65', 44, 454);
+    return c;
+  }
+
+  function makeLeftLabelCanvas() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2d3238'; ctx.fillRect(0, 0, 512, 512);
+    // Yellow high-voltage warning sticker
+    ctx.fillStyle = '#facc15'; ctx.fillRect(24, 24, 464, 146);
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('ATENÇÃO — ALTA TENSÃO CC', 44, 68);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Desligue DC SWITCH e disjuntor CA', 44, 108);
+    ctx.fillText('Aguarde 5 min antes de abrir tampas.', 44, 138);
+    // White DRM / PARALLEL / METER pinout table sticker
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(24, 196, 464, 292);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 20px monospace';
+    ctx.fillText('PINOUT — COMUNICAÇÃO', 42, 238);
+    ctx.font = '18px monospace';
+    ctx.fillText('BMS:      CANH / CANL (WEG HV)', 42, 286);
+    ctx.fillText('METER/CT: RS485A / RS485B (Opcional)', 42, 326);
+    ctx.fillText('DRM:      DRM1/5 - DRM4/8', 42, 366);
+    ctx.fillText('PARALLEL: SYNC_A / SYNC_B', 42, 406);
+    ctx.fillText('REGISTRO INMETRO: 004512/2023', 42, 458);
     return c;
   }
 
@@ -751,10 +832,11 @@
     });
 
     // Core Inverter SIW200H M050 W00 (434 x 418 x 185 mm)
-    add('inv_body', 'chassis_white', m => m.addRoundedExtrusionZ(0, 0, -26, 84, 434, 418, 16, 3, 2, 10));
-    add('inv_front', 'faceplate_white', m => m.addRoundedExtrusionZ(0, 0, 83.5, 92.5, 424, 408, 13, 2.5, 0, 10));
-    add('inv_screws', 'screw_dark', m => {
-      for (const sx of [-193,193]) for (const sy of [-185,185]) m.addCylinderZ(sx, sy, 91.5, 93.4, 4.6, 14);
+    // Real hardware: dark charcoal/slate main body + white front cover + stainless hex corner screws
+    add('inv_body', 'chassis_charcoal', m => m.addRoundedExtrusionZ(0, 0, -26, 72, 434, 418, 16, 2, 2, 10));
+    add('inv_front', 'faceplate_white', m => m.addRoundedExtrusionZ(0, 0, 72, 92.5, 432, 416, 15, 3, 0, 10));
+    add('inv_screws', 'steel_galvanized', m => {
+      for (const sx of [-193,193]) for (const sy of [-185,185]) m.addCylinderZ(sx, sy, 91.5, 93.6, 4.8, 14);
     });
     add('inv_logo', 'weg_logo_tex', m => m.addTexturedFrontQuad(0, 106, 92.9, 80, 40));
     add('inv_hmi_bezel', 'hmi_bezel', m => m.addRoundedExtrusionZ(0, -64, 92.0, 95.5, 108, 128, 13, 1.8, 0, 8));
@@ -765,30 +847,45 @@
         for (const ry of [-32,-16,0,16,32]) m.addBox(side*218.2, ry, 22, 2.0, 6, 22);
       }
     });
+    add('inv_label_right', 'side_right_tex', m => m.addTexturedSideQuad(217.6, 114, 22, 76, 76, 1));
+    add('inv_label_left', 'side_left_tex', m => m.addTexturedSideQuad(-217.6, 114, 22, 76, 76, -1));
     add('inv_heatsink', 'heatsink_aluminum', m => {
       m.addRoundedExtrusionZ(0, 0, -52, -25.5, 424, 408, 12, 0, 2, 8);
+      // Vertical aluminum fins over top ~72% (y = -76..200)
       for (let i = 0; i < 25; i++) {
-        const fx = -200 + 400*(i/24), step = (fx >= 105 && fx <= 185);
-        m.addBox(fx, step ? 14 : 0, -52 - 40.5/2, 3.6, step ? 368 : 396, 40.5);
+        const fx = -200 + 400*(i/24), rightZone = (fx >= 105 && fx <= 185);
+        const fyTop = 198, fyBot = rightZone ? -50 : -76;
+        m.addBox(fx, (fyTop+fyBot)/2, -52 - 40.5/2, 3.6, fyTop - fyBot, 40.5);
       }
+      // 4-lobe sculpted die-cast aluminum choke housing along bottom rear (IMG_9335.JPG)
+      for (const lx of [-152, -88, -24, 40]) {
+        m.addRoundedExtrusionZ(lx, -138, -86, -50, 52, 114, 14, 3, 2, 8);
+      }
+      // Smooth right-side choke block behind GRID/EPS
+      m.addRoundedExtrusionZ(148, -124, -84, -50, 86, 134, 10, 2, 2, 8);
       for (const side of [-1, 1]) m.addBox(side*204, 138, -76.5, 14, 28, 32);
     });
     add('inv_lock_m5', 'brass', m => {
       m.addCylinderX(211, 224, 138, -76.5, 6.0, 6);
     });
-    add('inv_bottom_plate', 'steel_galvanized', m => m.addBox(0, -208.5, 25, 396, 4, 86));
+    add('inv_bottom_plate', 'chassis_charcoal', m => m.addBox(0, -208.5, 25, 396, 4, 86));
     add('inv_bottom_silk', 'bottom_silk_tex', m => m.addTexturedBottomQuad(0, -210.8, 25, 396, 86));
 
-    // Inverter DC Switch Base + Rotating Handle
-    add('inv_dc_ring', 'cable_red', m => m.addCylinderY(-172, -214, -209, 28, 21, 21, 18));
+    // Inverter DC Switch Base + Rotating Handle (NO red ring — silkscreen directly on dark chassis)
     add('inv_dc_base', 'dark_plastic', m => m.addCylinderY(-172, -225, -209, 28, 19, 20, 18));
     add('inv_dc_handle', 'dark_plastic', m => m.addBox(-172, -233, 28, 42, 16, 13));
 
-    // Blue-indigo MC4 connectors (PV1, PV2, BAT) + lock nuts
-    add('inv_mc4_blue', 'mc4_indigo', m => {
-      for (const cx of [-132,-106,-80]) for (const cz of [42,12]) {
+    // Black MC4 connectors for PV1 & PV2 + Blue-indigo MC4 for BAT + lock nuts
+    add('inv_mc4_pv', 'dark_plastic', m => {
+      for (const cx of [-132,-106]) for (const cz of [42,12]) {
         m.addCylinderY(cx, -220, -209, cz, 9.8, 10.2, 14);
         m.addCylinderY(cx, -236, -220, cz, 7.6, 8.6, 14);
+      }
+    });
+    add('inv_mc4_blue', 'mc4_indigo', m => {
+      for (const cz of [42,12]) {
+        m.addCylinderY(-80, -220, -209, cz, 9.8, 10.2, 14);
+        m.addCylinderY(-80, -236, -220, cz, 7.6, 8.6, 14);
       }
     });
     add('inv_mc4_nuts', 'dark_plastic', m => {
@@ -799,6 +896,7 @@
       m.addBox(-50, -219, 24, 28, 20, 28); // unused METER cover kept closed
       m.addCylinderY(-22, -226, -209, 44, 11, 12, 16);
       m.addCylinderY(-22, -234, -226, 44, 9.2, 9.8, 6);
+      m.addCylinderY(-22, -222, -209, 14, 7.0, 7.5, 12); // ANTENNA coaxial port
       m.addCylinderY(44, -221, -212, 40, 8.2, 8.8, 14);
       m.addCylinderY(70, -228, -212, 40, 9.0, 9.5, 6);
       m.addCylinderY(44, -228, -212, 16, 9.0, 9.5, 6);
@@ -810,7 +908,8 @@
       m.addCylinderY(162, -278, -264, 28, 17.5, 17.5, 8);
       m.addCylinderY(162, -296, -278, 28, 11.5, 15.5, 16);
     });
-    add('inv_comm_plate', 'steel_galvanized', m => m.addBox(58, -211, 28, 56, 4, 54));
+    add('inv_grid_collar', 'grid_violet', m => m.addCylinderY(162, -223, -216, 28, 18.8, 19.2, 16));
+    add('inv_comm_plate', 'chassis_charcoal', m => m.addBox(58, -211, 28, 56, 4, 54));
     // Wi-Fi Stick + LED
     add('inv_wifi', 'dark_plastic', m => {
       m.addCylinderY(6, -222, -209, 20, 12.5, 13.5, 16);
@@ -853,6 +952,16 @@
     add('bat_lsw_handle', 'dark_plastic', m => m.addBox(lx-16, by+242, bz-6, 12, 38, 12));
     add('bat_h2_out', 'dark_plastic', m => m.addCylinderX(lx-24, lx-1, by+196, bz+34, 12.5, 14));
     add('bat_h2_in', 'dark_plastic', m => m.addCylinderX(lx-24, lx-1, by+196, bz-36, 12.5, 14));
+    add('bat_h2_collars', 'h2_accent', m => {
+      m.addCylinderX(lx-20, lx-14, by+196, bz+34, 14.3, 14);
+      m.addCylinderX(lx-20, lx-14, by+196, bz-36, 14.3, 14);
+    });
+
+    // PV Conduit Termination Box + Pipe on Left Wall (Step 6)
+    add('pv_conduit', 'conduit_gray', m => {
+      m.addRoundedExtrusionZ(-252, -355, -88, -50, 44, 58, 6, 1.5, 0, 6);
+      m.addCylinderY(-252, -415, -384, -70, 11, 11, 12);
+    });
 
     // Clean Backup AC Panel (ONLY EPS 220V + REDE 63 A breakers — ZERO Smart Meter, ZERO TC, ZERO TRAFO!)
     const qx = 345, qy = -560, qz = -45;
@@ -948,6 +1057,8 @@
       weg: uploadTex(makeWegLogoCanvas()),
       hmi: uploadTex(drawHmiCanvas('off')),
       bottom: uploadTex(makeBottomSilkCanvas()),
+      side_right: uploadTex(makeRightLabelCanvas()),
+      side_left: uploadTex(makeLeftLabelCanvas()),
       wifiqr: uploadTex(makeWifiQrCanvas()),
       qdc_backup: uploadTex(makeQdcBackupCanvas()),
     };
@@ -1379,9 +1490,10 @@
     if (fullAll || S >= 2) {
       const invY = (!fullAll && S === 2) ? (1 - easeOut(T / 1.8)) * 210 : 0;
       const invModel = M4.translate(0, invY, 0);
-      ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi_bezel','inv_hmi_face','inv_handles','inv_heatsink',
-       'inv_bottom_plate','inv_bottom_silk','inv_dc_ring','inv_dc_base','inv_mc4_blue','inv_mc4_nuts',
-       'inv_comm_ac','inv_comm_plate','inv_wifi','inv_wifi_qr','inv_gnd_pe'].forEach(id => push(id, invModel));
+      ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi_bezel','inv_hmi_face','inv_handles',
+       'inv_label_right','inv_label_left','inv_heatsink','inv_bottom_plate','inv_bottom_silk',
+       'inv_dc_base','inv_mc4_pv','inv_mc4_blue','inv_mc4_nuts','inv_comm_ac','inv_grid_collar',
+       'inv_comm_plate','inv_wifi','inv_wifi_qr','inv_gnd_pe'].forEach(id => push(id, invModel));
       const lockX = (!fullAll && S === 2) ? (1 - easeOut((T - 1.8) / 1.2)) * 45 : 0;
       push('inv_lock_m5', M4.translate(lockX, invY, 0));
 
@@ -1418,6 +1530,7 @@
       const h2OffIn  = (!fullAll && S === 4) ? -(1 - easeOut((T - 0.9) / 1.6)) * 75 : 0;
       push('bat_h2_out', M4.translate(h2OffOut, 0, 0));
       push('bat_h2_in', M4.translate(h2OffIn, 0, 0));
+      push('bat_h2_collars', M4.translate(h2OffIn, 0, 0));
     }
 
     // Step 5+: Battery DC+ / DC- (8 AWG) + BMS Cable
@@ -1427,8 +1540,9 @@
       push('c_bms',     M4.identity(), (!fullAll && S === 5) ? easeOut((T - 1.6) / 1.6) : 1);
     }
 
-    // Step 6+: PV1 / PV2 Solar Strings (12 AWG)
+    // Step 6+: PV1 / PV2 Solar Strings (12 AWG) + Wall Conduit
     if (fullAll || S >= 6) {
+      push('pv_conduit', M4.identity(), 1);
       const p1 = (!fullAll && S === 6) ? easeOut(T / 1.4) : 1;
       const p2 = (!fullAll && S === 6) ? easeOut((T - 0.8) / 1.4) : 1;
       push('c_pv1_pos', M4.identity(), p1); push('c_pv1_neg', M4.identity(), p1);

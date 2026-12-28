@@ -111,7 +111,7 @@
     },
     {
       id: 5, short: 'Bat. + BMS', title: 'Cabos CC (8 AWG) e BMS',
-      callout: 'BAT+/BAT- (8 AWG) + BMS', calloutPos: [18, -540, 10],
+      callout: 'BAT+/BAT- (8 AWG) + BMS', calloutPos: [78, -545, 25],
       cam: { yaw: 0.86, pitch: -0.10, dist: 1020, pan: [-40, -380, 10] }, fallbackMs: 8500,
       text: 'Cabo 8 AWG (6 mm descascados) da porta D aos bornes azuis DC+/DC- da bateria + cabo BMS da porta K para PCS COM.',
       narration: 'Passo 5: ligue os cabos da bateria com bitola 8 AWG descascados em seis milímetros nos conectores azuis positivo e negativo, e conecte o cabo BMS da porta K à porta PCS COM.'
@@ -120,8 +120,8 @@
       id: 6, short: 'Strings FV', title: 'Arranjos FV (PV1 e PV2)',
       callout: 'PV1 / PV2 · 12 AWG (<600 V)', calloutPos: [-119, -246, 27],
       cam: { yaw: -0.26, pitch: -0.88, dist: 650, pan: [-90, -170, 20] }, fallbackMs: 8000,
-      text: 'Interruptor CC em OFF. Cabo solar 12 AWG (6 mm) nos conectores MC4 azuis B e C, Voc < 600 V, sem aterrar polos FV.',
-      narration: 'Passo 6: com o interruptor CC desligado, conecte os arranjos FV1 e FV2 usando cabo solar 12 AWG descascado em seis milímetros, abaixo de seiscentos volts e sem aterrar os polos.'
+      text: 'Interruptor CC em OFF. Cabo solar 12 AWG (6 mm) nos conectores MC4 pretos PV1 e PV2, Voc < 600 V, sem aterrar polos FV.',
+      narration: 'Passo 6: com o interruptor CC desligado, conecte os arranjos FV1 e FV2 usando cabo solar 12 AWG descascado em seis milímetros nos conectores MC4 pretos PV1 e PV2, abaixo de seiscentos volts e sem aterrar os polos.'
     },
     {
       id: 7, short: 'CA Limpo', title: 'Quadro CA: EPS 220V e REDE 63A',
@@ -139,8 +139,8 @@
     },
     {
       id: 9, short: 'Config LCD', title: 'LCD: Modo Backup + UPS <20ms',
-      callout: 'BACKUP · UPS 220V / 60Hz', calloutPos: [0, -25, 98],
-      cam: { yaw: 0.0, pitch: -0.03, dist: 510, pan: [0, -52, 95] }, fallbackMs: 10500,
+      callout: 'BACKUP · UPS 220V / 60Hz', calloutPos: [0, -10, 98],
+      cam: { yaw: 0.0, pitch: -0.02, dist: 600, pan: [0, -75, 95] }, fallbackMs: 10500,
       text: 'OK 3s → Português → NBR-220_BR2022 → Senha 0000 → BACKUP → UPS <20 ms / 220V / 60Hz → INICIAR.',
       narration: 'Passo 9: segure OK por três segundos. Escolha Português, norma NBR-220 BR2022, senha zero zero zero zero e modo Backup. Em Fora da Rede, ajuste Modo UPS, duzentos e vinte volts e sessenta hertz, e dê o comando INICIAR.'
     },
@@ -197,7 +197,28 @@
   const clamp01 = v => Math.max(0, Math.min(1, v));
   const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
 
-  function samplePolyline(pts, t) {
+  function subdivideCatmullRom(pts, stepsPerSeg = 6) {
+    if (pts.length < 2) return pts.slice();
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let k = 1; k <= stepsPerSeg; k++) {
+        const t = k / stepsPerSeg, t2 = t * t, t3 = t2 * t;
+        out.push([
+          0.5 * ((2*p1[0]) + (-p0[0]+p2[0])*t + (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2 + (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+          0.5 * ((2*p1[1]) + (-p0[1]+p2[1])*t + (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2 + (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3),
+          0.5 * ((2*p1[2]) + (-p0[2]+p2[2])*t + (2*p0[2]-5*p1[2]+4*p2[2]-p3[2])*t2 + (-p0[2]+3*p1[2]-3*p2[2]+p3[2])*t3)
+        ]);
+      }
+    }
+    return out;
+  }
+
+  function samplePolyline(rawPts, t) {
+    const pts = subdivideCatmullRom(rawPts, 6);
     let tot = 0; const segs = [];
     for (let i=0; i<pts.length-1; i++) {
       const d = Math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1], pts[i+1][2]-pts[i][2]);
@@ -278,11 +299,7 @@
       }
     }
     tube(rawPts, radius, segs=8) {
-      const pts = [rawPts[0]];
-      for (let i=0; i<rawPts.length-1; i++) {
-        const a=rawPts[i], b=rawPts[i+1];
-        for (let k=1; k<=4; k++) { const u=k/4; pts.push([a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u]); }
-      }
+      const pts = subdivideCatmullRom(rawPts, 6);
       const rings = [];
       for (let i=0; i<pts.length; i++) {
         const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
@@ -305,25 +322,29 @@
   }
 
   const MATS = {
-    white:    { rgba:[0.94,0.955,0.97,1], met:0.06, rgh:0.35 },
-    front:    { rgba:[0.975,0.98,0.99,1], met:0.04, rgh:0.28 },
-    heatsink: { rgba:[0.35,0.38,0.42,1], met:0.75, rgh:0.42 },
-    batgray:  { rgba:[0.40,0.42,0.46,1], met:0.35, rgh:0.44 },
-    hmi:      { rgba:[0.17,0.18,0.20,1], met:0.05, rgh:0.35 },
-    lcd_tex:  { rgba:[0.50,0.62,0.12,1], met:0.04, rgh:0.22, tex:'hmi' },
-    weg_tex:  { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.30, tex:'weg' },
-    qdc_tex:  { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.35, tex:'qdc' },
-    mc4:      { rgba:[0.15,0.24,0.58,1], met:0.08, rgh:0.42 },
-    dark:     { rgba:[0.12,0.13,0.15,1], met:0.04, rgh:0.50 },
-    steel:    { rgba:[0.72,0.76,0.80,1], met:0.82, rgh:0.30 },
-    brass:    { rgba:[0.78,0.63,0.26,1], met:0.85, rgh:0.28 },
-    red:      { rgba:[0.83,0.15,0.15,1], met:0.05, rgh:0.44 },
-    blue:     { rgba:[0.10,0.48,0.90,1], met:0.05, rgh:0.44 },
-    pe:       { rgba:[0.64,0.84,0.12,1], met:0.04, rgh:0.44 },
-    qdc:      { rgba:[0.86,0.88,0.91,1], met:0.05, rgh:0.40 },
-    led_g:    { rgba:[0.14,0.92,0.40,1], met:0.0,  rgh:0.15, em:0.65 },
-    led_b:    { rgba:[0.20,0.72,1.00,1], met:0.0,  rgh:0.15, em:0.65 },
-    led_a:    { rgba:[0.98,0.74,0.12,1], met:0.0,  rgh:0.15, em:0.85 },
+    white:       { rgba:[0.94,0.955,0.97,1], met:0.06, rgh:0.35 },
+    charcoal:    { rgba:[0.208,0.227,0.251,1], met:0.28, rgh:0.44 },
+    front:       { rgba:[0.975,0.98,0.99,1], met:0.04, rgh:0.28 },
+    heatsink:    { rgba:[0.32,0.35,0.39,1], met:0.78, rgh:0.42 },
+    batgray:     { rgba:[0.40,0.42,0.46,1], met:0.35, rgh:0.44 },
+    hmi:         { rgba:[0.08,0.085,0.095,1], met:0.05, rgh:0.28 },
+    lcd_tex:     { rgba:[0.50,0.62,0.12,1], met:0.04, rgh:0.22, tex:'hmi' },
+    weg_tex:     { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.30, tex:'weg' },
+    qdc_tex:     { rgba:[0.00,0.34,0.62,1], met:0.04, rgh:0.35, tex:'qdc' },
+    mc4:         { rgba:[0.15,0.24,0.58,1], met:0.08, rgh:0.42 },
+    grid_violet: { rgba:[0.36,0.32,0.64,1], met:0.06, rgh:0.42 },
+    conduit:     { rgba:[0.46,0.49,0.53,1], met:0.12, rgh:0.48 },
+    h2_accent:   { rgba:[0.16,0.54,0.88,1], met:0.08, rgh:0.36 },
+    dark:        { rgba:[0.11,0.12,0.14,1], met:0.04, rgh:0.50 },
+    steel:       { rgba:[0.76,0.80,0.84,1], met:0.86, rgh:0.26 },
+    brass:       { rgba:[0.78,0.63,0.26,1], met:0.85, rgh:0.28 },
+    red:         { rgba:[0.83,0.15,0.15,1], met:0.05, rgh:0.44 },
+    blue:        { rgba:[0.10,0.48,0.90,1], met:0.05, rgh:0.44 },
+    pe:          { rgba:[0.64,0.84,0.12,1], met:0.04, rgh:0.44 },
+    qdc:         { rgba:[0.86,0.88,0.91,1], met:0.05, rgh:0.40 },
+    led_g:       { rgba:[0.14,0.92,0.40,1], met:0.0,  rgh:0.15, em:0.65 },
+    led_b:       { rgba:[0.20,0.72,1.00,1], met:0.0,  rgh:0.15, em:0.65 },
+    led_a:       { rgba:[0.98,0.74,0.12,1], met:0.0,  rgh:0.15, em:0.85 },
   };
 
   function makeWegCanvas() {
@@ -334,17 +355,18 @@
     x.fillRect(12,96,232,8); x.fillRect(182,104,62,12); x.fillRect(12,110,170,7);
     return c;
   }
-  const hmiCanvas = document.createElement('canvas'); hmiCanvas.width=256; hmiCanvas.height=304;
+  const hmiCanvas = document.createElement('canvas'); hmiCanvas.width=512; hmiCanvas.height=608;
   let lastLcd = '';
   function drawHmi(mode='normal') {
     if (mode === lastLcd) return hmiCanvas; lastLcd = mode;
     const x=hmiCanvas.getContext('2d');
-    x.fillStyle='#242220'; x.fillRect(0,0,256,304);
-    x.fillStyle='#151412'; x.fillRect(34,46,188,112);
-    if (mode === 'off') { x.fillStyle='#25271e'; x.fillRect(38,50,180,104); }
+    x.save(); x.scale(2,2);
+    x.fillStyle='#141517'; x.fillRect(0,0,256,304);
+    x.fillStyle='#0d0e10'; x.fillRect(29,54,198,103);
+    if (mode === 'off') { x.fillStyle='#1f2318'; x.fillRect(34,59,188,93); }
     else {
-      x.fillStyle='#7e9914'; x.fillRect(38,50,180,104);
-      x.fillStyle='#182006'; x.font='bold 14px monospace'; x.textAlign='left';
+      x.fillStyle='#7e9914'; x.fillRect(34,59,188,93);
+      x.fillStyle='#141c05'; x.font='bold 14px monospace'; x.textAlign='left';
       const ls = {
         boot:['SIW200H M050','Iniciando...','BMS OK'],
         lang:['Idioma/Hora','> Português','OK (3s)'],
@@ -355,13 +377,14 @@
         normal:['REDE NORMAL','BAT: 100%','EPS: 220V'],
         backup:['MODO BACKUP','REDE: FALHA','EPS <20ms ON'],
       }[mode] || ['SIW200H','BACKUP','220V'];
-      x.fillText(ls[0],46,74); x.fillText(ls[1],46,104); x.fillText(ls[2],46,134);
+      x.fillText(ls[0],42,81); x.fillText(ls[1],42,109); x.fillText(ls[2],42,137);
     }
     x.fillStyle = mode==='off' ? '#475569' : '#38bdf8';
     x.beginPath(); x.arc(128,186,6,0,Math.PI*2); x.fill();
     x.fillStyle = mode==='off' ? '#475569' : '#4ade80';
     x.beginPath(); x.moveTo(176,178); x.lineTo(190,186); x.lineTo(176,194); x.closePath(); x.fill();
-    x.strokeStyle='#cbd5e1'; x.lineWidth=2; x.beginPath(); x.moveTo(46,210); x.lineTo(210,210); x.stroke();
+    x.strokeStyle='rgba(255,255,255,0.42)'; x.lineWidth=1.5; x.beginPath(); x.moveTo(44,210); x.lineTo(212,210); x.stroke();
+    x.restore();
     return hmiCanvas;
   }
   function makeQdcCanvas() {
@@ -395,28 +418,32 @@
     add('bracket','steel',m=>{ m.box(0,140,-98,320,96,5); m.box(0,186,-91,320,6,14); m.box(0,94,-93,320,6,10); });
     add('m6_bolts','dark',m=>{ [[-135,166],[0,166],[135,166],[-85,114],[85,114]].forEach(([x,y])=>m.cylZ(x,y,-104,-90,7,6)); });
 
-    add('inv_body','white',m=>m.box(0,0,29,434,418,110));
-    add('inv_front','front',m=>m.box(0,0,88,424,408,9));
-    add('inv_screws','dark',m=>{ [-193,193].forEach(x=>[-185,185].forEach(y=>m.cylZ(x,y,91.5,93.6,4.8,8))); });
+    add('inv_body','charcoal',m=>m.box(0,0,23,434,418,98));
+    add('inv_front','front',m=>m.box(0,0,82.5,432,416,20.5));
+    add('inv_screws','steel',m=>{ [-193,193].forEach(x=>[-185,185].forEach(y=>m.cylZ(x,y,91.5,93.6,4.8,8))); });
     add('inv_logo','weg_tex',m=>m.frontQuad(0,106,93.1,84,42));
     add('inv_hmi','hmi',m=>m.box(0,-64,93.8,108,128,4));
     add('inv_lcd','lcd_tex',m=>m.frontQuad(0,-64,96.2,94,112));
     add('inv_handles','dark',m=>{ [-1,1].forEach(s=>m.box(s*217,0,22,5,112,32)); });
     add('inv_heat','heatsink',m=>{
       m.box(0,0,-39,424,408,26);
-      for (let i=0;i<15;i++) m.box(-196+i*28,0,-72,5,392,40.5);
+      for (let i=0;i<15;i++) m.box(-196+i*28,62,-72,5,272,40.5);
+      [-152,-88,-24,40].forEach(lx=>m.box(lx,-138,-68,48,112,34));
+      m.box(148,-124,-68,84,132,34);
     });
     add('inv_m5','brass',m=>m.cylX(211,225,138,-76.5,6.5,6));
-    add('inv_bottom','steel',m=>m.box(0,-208.5,25,396,4,86));
-    add('inv_dc_ring','red',m=>m.cylY(-172,-214,-209,28,21,12));
+    add('inv_bottom','charcoal',m=>m.box(0,-208.5,25,396,4,86));
     add('inv_dc_handle','dark',m=>m.box(-172,-230,28,42,16,13));
-    add('inv_mc4','mc4',m=>{ [-132,-106,-80].forEach(x=>[42,12].forEach(z=>m.cylY(x,-240,-209,z,8.5,8))); });
+    add('inv_mc4_pv','dark',m=>{ [-132,-106].forEach(x=>[42,12].forEach(z=>m.cylY(x,-240,-209,z,8.5,8))); });
+    add('inv_mc4','mc4',m=>{ [42,12].forEach(z=>m.cylY(-80,-240,-209,z,8.5,8)); });
     add('inv_ac','dark',m=>{
       m.cylY(-22,-232,-209,44,10.5,8);
+      m.cylY(-22,-222,-209,14,7.2,8);
       m.box(-50,-219,24,26,18,26);
       m.cylY(116,-240,-209,28,16,10);
       m.cylY(162,-292,-209,28,16,10);
     });
+    add('inv_grid_collar','grid_violet',m=>m.cylY(162,-223,-216,28,18.8,10));
     add('inv_wifi','dark',m=>m.box(6,-256,20,38,74,22));
     add('inv_wifi_led','led_g',m=>m.cylZ(6,-282,30.8,31.9,2.8,8));
     add('inv_gnd','brass',m=>m.cylX(212,226,-168,-34,6.5,8));
@@ -437,6 +464,8 @@
     add('bat_lsw','dark',m=>m.box(lx-16,by+242,bz-6,12,38,12));
     add('bat_h2_out','dark',m=>m.cylX(lx-24,lx-1,by+196,bz+34,12.5,10));
     add('bat_h2_in','dark',m=>m.cylX(lx-24,lx-1,by+196,bz-36,12.5,10));
+    add('bat_h2_collars','h2_accent',m=>{ m.cylX(lx-20,lx-14,by+196,bz+34,14.3,10); m.cylX(lx-20,lx-14,by+196,bz-36,14.3,10); });
+    add('pv_conduit','conduit',m=>{ m.box(-252,-355,-69,44,58,38); m.cylY(-252,-415,-384,-70,11,10); });
 
     const qx=345, qy=-560, qz=-45;
     add('qdc_box','qdc',m=>m.box(qx,qy,qz,220,210,96));
@@ -689,7 +718,7 @@
     if (fullAll || S >= 2) {
       const iy = (!fullAll && S===2) ? (1-easeOut(T/1.6))*200 : 0;
       const im = M4.translate(0,iy,0);
-      ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi','inv_lcd','inv_handles','inv_heat','inv_bottom','inv_dc_ring','inv_mc4','inv_ac','inv_wifi','inv_gnd'].forEach(k=>push(k,im));
+      ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi','inv_lcd','inv_handles','inv_heat','inv_bottom','inv_mc4_pv','inv_mc4','inv_ac','inv_grid_collar','inv_wifi','inv_gnd'].forEach(k=>push(k,im));
       push('inv_m5', M4.translate((!fullAll && S===2)?(1-easeOut((T-1.6)/1.0))*40:0, iy, 0));
       const dcA = (fullAll || S>8) ? Math.PI/2 : (S===8 ? easeOut((T-2.0)/0.8)*Math.PI/2 : 0);
       push('inv_dc_handle', M4.multiply(im, M4.pivotRot(-172,-230,28,'y',dcA)));
@@ -711,6 +740,7 @@
       const ho = (!fullAll && S===4) ? -(1-easeOut(T/1.4))*70 : 0;
       const hi = (!fullAll && S===4) ? -(1-easeOut((T-0.7)/1.4))*70 : 0;
       push('bat_h2_out', M4.translate(ho,0,0)); push('bat_h2_in', M4.translate(hi,0,0));
+      push('bat_h2_collars', M4.translate(hi,0,0));
     }
     if (fullAll || S >= 5) {
       push('c_bat_pos', M4.identity(), (!fullAll && S===5)?easeOut(T/1.4):1);
@@ -718,6 +748,7 @@
       push('c_bms',     M4.identity(), (!fullAll && S===5)?easeOut((T-1.3)/1.4):1);
     }
     if (fullAll || S >= 6) {
+      push('pv_conduit', M4.identity(), 1);
       const p1 = (!fullAll && S===6)?easeOut(T/1.3):1, p2 = (!fullAll && S===6)?easeOut((T-0.7)/1.3):1;
       push('c_pv1_pos', M4.identity(), p1); push('c_pv1_neg', M4.identity(), p1);
       push('c_pv2_pos', M4.identity(), p2); push('c_pv2_neg', M4.identity(), p2);
