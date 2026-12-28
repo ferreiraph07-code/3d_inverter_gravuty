@@ -118,7 +118,7 @@
     },
     {
       id: 6, short: 'Strings FV', title: 'Arranjos FV (PV1 e PV2)',
-      callout: 'PV1 / PV2 · 12 AWG (<600 V)', calloutPos: [-119, -246, 27],
+      callout: 'PV1 / PV2 · 12 AWG (<600 V)', calloutPos: [-110, -246, 35],
       cam: { yaw: -0.26, pitch: -0.88, dist: 650, pan: [-90, -170, 20] }, fallbackMs: 8000,
       text: 'Interruptor CC em OFF. Cabo solar 12 AWG (6 mm) nos conectores MC4 pretos PV1 e PV2, Voc < 600 V, sem aterrar polos FV.',
       narration: 'Passo 6: com o interruptor CC desligado, conecte os arranjos FV1 e FV2 usando cabo solar 12 AWG descascado em seis milímetros nos conectores MC4 pretos PV1 e PV2, abaixo de seiscentos volts e sem aterrar os polos.'
@@ -397,17 +397,17 @@
   }
 
   const PATHS = {
-    batPos: [[-80,-242,42],[-80,-525,42],[-48,-550,34],[51,-550,19],[33,-550,19]],
-    batNeg: [[-80,-242,12],[-80,-538,12],[-32,-558,4],[51,-550,-19],[33,-550,-19]],
-    bms:    [[-22,-234,44],[-22,-550,44],[61,-550,-55],[33,-550,-55]],
-    pv1Pos: [[-132,-242,42],[-132,-310,42],[-240,-340,-60]],
-    pv1Neg: [[-132,-242,12],[-132,-310,12],[-240,-340,-72]],
-    pv2Pos: [[-106,-242,42],[-106,-322,42],[-240,-355,-60]],
-    pv2Neg: [[-106,-242,12],[-106,-322,12],[-240,-355,-72]],
-    epsPh:  [[116,-242,28],[116,-378,28],[303,-398,-10],[303,-455,-10]],
-    epsNeu: [[124,-242,22],[124,-388,22],[315,-408,-22],[315,-455,-22]],
-    gridPh: [[156,-296,28],[156,-365,28],[381,-385,-10],[381,-455,-10]],
-    gridNeu:[[168,-296,22],[168,-374,22],[393,-395,-22],[393,-455,-22]],
+    batPos: [[-67,-242,49],[-67,-525,49],[-42,-550,34],[51,-550,19],[33,-550,19]],
+    batNeg: [[-67,-242,21],[-67,-538,21],[-28,-558,4],[51,-550,-19],[33,-550,-19]],
+    bms:    [[10,-229,51],[10,-550,51],[61,-550,-55],[33,-550,-55]],
+    pv1Pos: [[-125,-242,49],[-125,-310,49],[-240,-340,-60]],
+    pv1Neg: [[-125,-242,21],[-125,-310,21],[-240,-340,-72]],
+    pv2Pos: [[-96,-242,49],[-96,-322,49],[-240,-355,-60]],
+    pv2Neg: [[-96,-242,21],[-96,-322,21],[-240,-355,-72]],
+    epsPh:  [[162,-240,49],[162,-378,49],[303,-398,-10],[303,-455,-10]],
+    epsNeu: [[168,-240,44],[168,-388,44],[315,-408,-22],[315,-455,-22]],
+    gridPh: [[187,-242,23],[187,-365,23],[381,-385,-10],[381,-455,-10]],
+    gridNeu:[[197,-242,19],[197,-374,19],[393,-395,-22],[393,-455,-22]],
     peInv:  [[224,-168,-34],[242,-168,-68],[242,-420,-68]],
     peBat:  [[19,-500,-55],[29,-515,-55],[29,-1088,-55]],
   };
@@ -426,26 +426,29 @@
     add('inv_lcd','lcd_tex',m=>m.frontQuad(0,-64,96.2,94,112));
     add('inv_handles','dark',m=>{ [-1,1].forEach(s=>m.box(s*217,0,22,5,112,32)); });
     add('inv_heat','heatsink',m=>{
-      m.box(0,0,-39,424,408,26);
-      for (let i=0;i<15;i++) m.box(-196+i*28,62,-72,5,272,40.5);
-      [-152,-88,-24,40].forEach(lx=>m.box(lx,-138,-68,48,112,34));
-      m.box(148,-124,-68,84,132,34);
+      m.box(0,0,-28,434,418,4.5);
+      for (let i=0;i<13;i++) m.box(-206+i*15,0,-55,3.2,412,58);
+      for (let i=0;i<8;i++) m.box(-8+i*15,0,-55,3.2,412,58);
+      m.box(150,0,-54,82,388,56);
+      [-142,-47,47,142].forEach(ly=>m.box(150,ly,-55,94,72,46));
+      m.box(-215.2,0,-7,3.5,418,158); m.box(215.2,0,-7,3.5,418,158);
     });
     add('inv_m5','brass',m=>m.cylX(211,225,138,-76.5,6.5,6));
-    add('inv_bottom','charcoal',m=>m.box(0,-208.5,25,396,4,86));
-    add('inv_dc_handle','dark',m=>m.box(-172,-230,28,42,16,13));
-    add('inv_mc4_pv','dark',m=>{ [-132,-106].forEach(x=>[42,12].forEach(z=>m.cylY(x,-240,-209,z,8.5,8))); });
-    add('inv_mc4','mc4',m=>{ [42,12].forEach(z=>m.cylY(-80,-240,-209,z,8.5,8)); });
+    add('inv_bottom','charcoal',m=>m.box(0,-207.2,32,426,4,80));
+    add('inv_dc_handle','dark',m=>m.box(-174,-225,34,46,19,13.5));
+    add('inv_mc4_pv','dark',m=>{ [-125,-96].forEach(x=>[49,21].forEach(z=>m.cylY(x,-240,-209,z,8.5,8))); });
+    add('inv_mc4','mc4',m=>{ [49,21].forEach(z=>m.cylY(-67,-228,-209,z,8.5,8)); });
     add('inv_ac','dark',m=>{
-      m.cylY(-22,-232,-209,44,10.5,8);
-      m.cylY(-22,-222,-209,14,7.2,8);
-      m.box(-50,-219,24,26,18,26);
-      m.cylY(116,-240,-209,28,16,10);
-      m.cylY(162,-292,-209,28,16,10);
+      m.box(-26,-220,34,29,22,30);
+      m.cylY(10,-229,-209,51,11,8);
+      m.cylY(10,-226,-209,17,4.5,8);
+      m.cylY(110,-229,-209,50,11.5,8);
+      m.cylY(162,-240,-209,49,16.5,10);
+      m.cylY(192,-219,-209,23,16.5,10);
     });
-    add('inv_grid_collar','grid_violet',m=>m.cylY(162,-223,-216,28,18.8,10));
-    add('inv_wifi','dark',m=>m.box(6,-256,20,38,74,22));
-    add('inv_wifi_led','led_g',m=>m.cylZ(6,-282,30.8,31.9,2.8,8));
+    add('inv_grid_collar','grid_violet',m=>m.cylY(192,-242,-219,23,15.5,10));
+    add('inv_wifi','dark',m=>m.box(130,-264,24,38,72,22));
+    add('inv_wifi_led','led_g',m=>m.cylZ(130,-287,34.8,35.9,2.8,8));
     add('inv_gnd','brass',m=>m.cylX(212,226,-168,-34,6.5,8));
 
     const bx=-220, by=-760, bz=-15, bw=470, bh=680, bd=175, rx=bx+bw/2, lx=bx-bw/2;
@@ -721,7 +724,7 @@
       ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi','inv_lcd','inv_handles','inv_heat','inv_bottom','inv_mc4_pv','inv_mc4','inv_ac','inv_grid_collar','inv_wifi','inv_gnd'].forEach(k=>push(k,im));
       push('inv_m5', M4.translate((!fullAll && S===2)?(1-easeOut((T-1.6)/1.0))*40:0, iy, 0));
       const dcA = (fullAll || S>8) ? Math.PI/2 : (S===8 ? easeOut((T-2.0)/0.8)*Math.PI/2 : 0);
-      push('inv_dc_handle', M4.multiply(im, M4.pivotRot(-172,-230,28,'y',dcA)));
+      push('inv_dc_handle', M4.multiply(im, M4.pivotRot(-174,-225,34,'y',dcA)));
       push('inv_wifi_led', im, 1, (fullAll || S>8 || (S===8 && T>2.4)) ? MATS.led_g : MATS.dark);
     }
     if (fullAll || S >= 3) {

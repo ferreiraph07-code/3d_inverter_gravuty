@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WEG SIW200H M050 W00 — Visualizador 3D Macro (Inversor)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    canvas { touch-action: none; display: block; }
+    .pin-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .pin-btn:hover { transform: translate(-50%, -50%) scale(1.18); z-index: 30; }
+    .pin-btn.active { transform: translate(-50%, -50%) scale(1.26); z-index: 40; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 flex flex-col h-full">
+
+  <!-- Header -->
+  <header class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="px-2 py-0.5 rounded font-bold tracking-tight text-xs text-white shrink-0" style="background:#00579d;">WEG</div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-semibold leading-tight truncate">SIW200H M050 W00 — Inspeção 3D Macro (Somente Inversor)</h1>
+        <p class="text-xs text-[var(--muted-foreground)] truncate">Revisão das conexões inferiores e dissipador traseiro · 434 × 418 × 185 mm · Fotos reais (IMG_9281–IMG_9345)</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="btn-export-glb" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer" title="Exportar inversor revisado (.GLB)">↓ .GLB</button>
+      <button id="btn-export-stl" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-85 transition cursor-pointer" title="Exportar inversor revisado (.STL em mm)">↓ .STL</button>
+      <button id="btn-toggle-sidebar" class="lg:hidden px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">Portas (16)</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- 3D Viewport Column -->
+    <div class="flex-1 flex flex-col min-w-0 relative">
+
+      <!-- Camera & Hardware Toolbar -->
+      <div class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs z-10 scrollbar-thin">
+        <span class="text-[var(--muted-foreground)] shrink-0">Vista:</span>
+        <button data-cam="bottom_full" class="cam-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer shrink-0">Inferior Completa</button>
+        <button data-cam="zoom_cc" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Zoom CC</button>
+        <button data-cam="zoom_com" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Zoom Com.</button>
+        <button data-cam="zoom_ca" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Zoom CA</button>
+        <button data-cam="overview" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Geral 3/4</button>
+        <button data-cam="front" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Frente (IHM)</button>
+        <button data-cam="rear" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Traseira</button>
+        <button data-cam="side" class="cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">Laterais</button>
+
+        <span class="mx-1 h-4 w-px bg-[var(--border)] shrink-0"></span>
+
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0" title="Mostrar ou remover tampas de fábrica (mostra bornes internos e Stick Wi-Fi)">
+          <input id="chk-caps" type="checkbox" checked class="accent-[var(--primary)]" /><span>Tampas de Fábrica</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0" title="Girar manopla CC (OFF / ON)">
+          <input id="chk-dc" type="checkbox" class="accent-[var(--primary)]" /><span>Chave CC ON</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0" title="Exibir suporte de parede M6">
+          <input id="chk-bracket" type="checkbox" class="accent-[var(--primary)]" /><span>Suporte M6</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0" title="Iluminação dedicada inferior para realçar conectores pretos">
+          <input id="chk-light" type="checkbox" checked class="accent-[var(--primary)]" /><span>Lanterna Inf.</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">
+          <input id="chk-pins" type="checkbox" checked class="accent-[var(--primary)]" /><span>Pinos</span>
+        </label>
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0">
+          <input id="chk-dims" type="checkbox" class="accent-[var(--primary)]" /><span>Cotas</span>
+        </label>
+      </div>
+
+      <!-- Canvas Container -->
+      <div id="viewport-wrap" class="flex-1 relative min-h-0 overflow-hidden cursor-grab active:cursor-grabbing">
+        <canvas id="gl-canvas" class="w-full h-full"></canvas>
+        <svg id="dim-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+        <div id="pin-layer" class="absolute inset-0 pointer-events-none z-20"></div>
+
+        <!-- Floating Drag Mode + Macro Zoom Bar -->
+        <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-24px)]">
+          <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs shadow-sm">
+            <button id="btn-mode-orbit" class="px-2 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Girar</button>
+            <button id="btn-mode-pan" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Mover</button>
+          </div>
+          <div class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs shadow-sm">
+            <button id="btn-zoom-out" class="w-5 h-5 rounded hover:bg-[var(--secondary)] font-bold cursor-pointer" title="Afastar (−)">−</button>
+            <input id="zoom-slider" type="range" min="100" max="600" step="5" value="180" class="w-20 sm:w-28 accent-[var(--primary)] cursor-pointer" title="Zoom macro" />
+            <button id="btn-zoom-in" class="w-5 h-5 rounded hover:bg-[var(--secondary)] font-bold cursor-pointer" title="Aproximar (+)">+</button>
+            <span id="zoom-readout" class="font-mono tabular-nums text-[var(--foreground)] w-10 text-right">180%</span>
+            <button id="btn-zoom-reset" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] cursor-pointer" title="Resetar vista">Reset</button>
+          </div>
+        </div>
+
+        <!-- Bottom Left Selection Info Card -->
+        <div class="absolute bottom-3 left-3 z-20 pointer-events-none flex flex-col gap-1.5 max-w-[calc(100%-24px)]">
+          <div id="selected-banner" class="hidden pointer-events-auto bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2 shadow-lg max-w-md">
+            <div class="flex items-center justify-between gap-3">
+              <span id="sel-title" class="text-xs font-semibold text-[var(--foreground)]"></span>
+              <button id="sel-close" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+            </div>
+            <p id="sel-desc" class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug"></p>
+            <div id="sel-meta" class="text-xs font-mono text-[var(--code-foreground)] mt-1 pt-1 border-t border-[var(--border)]"></div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] w-fit">
+            Arraste: girar/mover · Scroll/Pinça: zoom macro até 600% · Botão direito: mover · Duplo clique: focar inferior
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar: 16 Port Inspector -->
+    <aside id="sidebar" class="hidden lg:flex w-80 xl:w-88 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex-col min-h-0 z-30 absolute lg:static right-0 top-0 bottom-0 shadow-xl lg:shadow-none">
+      <div class="flex border-b border-[var(--border)] text-xs font-medium shrink-0">
+        <button data-tab="ports" class="tab-btn flex-1 py-2.5 text-center border-b-2 border-[var(--primary)] text-[var(--foreground)] cursor-pointer">Portas (16)</button>
+        <button data-tab="rev" class="tab-btn flex-1 py-2.5 text-center border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Revisão Fotos</button>
+        <button data-tab="specs" class="tab-btn flex-1 py-2.5 text-center border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Ficha</button>
+      </div>
+
+      <div id="panel-ports" class="flex-1 overflow-y-auto p-3 space-y-1.5 scrollbar-thin text-xs">
+        <p class="text-[var(--muted-foreground)] leading-snug pb-1">
+          Clique em qualquer conexão abaixo para dar <b>zoom macro direto</b> na parte inferior do inversor.
+        </p>
+        <div id="port-list" class="space-y-1"></div>
+      </div>
+
+      <div id="panel-rev" class="hidden flex-1 overflow-y-auto p-3 space-y-2.5 scrollbar-thin text-xs">
+        <div class="rounded-lg border border-[var(--border)] p-2.5 space-y-1.5">
+          <div class="font-semibold text-[var(--foreground)]">Correções vs. Versão Anterior (IMG_9281–IMG_9345)</div>
+          <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)] leading-snug">
+            <li><b>Disposição real em degraus:</b> <code>BMS</code> (frente) acima de <code>ANTENNA</code> (trás); <code>LAN</code> acima de <code>WiFi/4G/USB</code>; <code>EPS</code> acima de <code>GRID</code>.</li>
+            <li><b>MC4 com vedação branca e tampas ovais:</b> <code>PV1/PV2</code> totalmente pretos; <code>BAT</code> com corpo <b>azul-índigo</b> e tampa/bucha preta (<code>IMG_9345</code>).</li>
+            <li><b>Chave CC (ZBENY):</b> sem texto "DC SWITCH", apenas arco branco <code>OFF–ON</code> e parafuso inox central.</li>
+            <li><b>Placa 4 parafusos inox:</b> válvula de respiro hex (sup. esq.), <code>DRM</code> (sup. dir.), <code>PARALLEL1</code> e <code>PARALLEL2</code> (inf.).</li>
+            <li><b>Conector EPS Exceedconn:</b> cilindro estriado com tampa vazada em 2 fendas em D (<code>IMG_9291</code>).</li>
+            <li><b>Conector GRID:</b> porca hexagonal <b>preta</b> + tampa protetora cilíndrica <b>roxa/violeta</b> com trava superior.</li>
+            <li><b>Dissipador traseiro (IMG_9334):</b> corrigido para <b>21 aletas verticais</b> na esquerda/centro e bloco vertical de <b>4 lóbulos</b> na direita (atrás de WiFi/EPS/GRID).</li>
+          </ul>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] p-2.5 space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">Dica de Inspeção</div>
+          <p class="text-[var(--muted-foreground)] leading-snug">
+            Desmarque <b>Tampas de Fábrica</b> na barra superior para abrir o flip-cap <code>METER/CT/RS485</code>, revelar pinos metálicos MC4/SMA/CA e encaixar o <b>Stick Wi-Fi WEG</b>.
+          </p>
+        </div>
+      </div>
+
+      <div id="panel-specs" class="hidden flex-1 overflow-y-auto p-3 space-y-2.5 scrollbar-thin text-xs">
+        <div class="rounded-lg border border-[var(--border)] p-2.5 space-y-1">
+          <div class="font-semibold">Mecânica — SIW200H M050 W00</div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Dimensões (L×A×P)</span><span class="font-mono">434 × 418 × 185 mm</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Base Inferior</span><span class="font-mono">426 × 80 mm</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Peso / IP</span><span class="font-mono">22 kg / IP65</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Dissipador</span><span class="font-mono">21 aletas + bobina 4 lób.</span></div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] p-2.5 space-y-1">
+          <div class="font-semibold">Bitolas &amp; Conexões Inferiores</div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">PV1 / PV2 (MC4 preto)</span><span class="font-mono">12 AWG · &lt;600 V</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">BAT (MC4 azul-índigo)</span><span class="font-mono">8 AWG · máx. 40 A</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">EPS (Exceedconn)</span><span class="font-mono">6,0 mm² · 220 V</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">GRID (tampa roxa)</span><span class="font-mono">8–10 mm² · 63 A</span></div>
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Terra PE (lat. direita)</span><span class="font-mono">M5 · 2,0 N·m</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  // Apply clean dark fallback palette only when opened outside Antigravity host iframe
+  if (!getComputedStyle(document.documentElement).getPropertyValue('--card').trim()) {
+    const vars = {
+      '--background': '#0f141b', '--card': '#161d27', '--card-border': '#293548',
+      '--border': '#293548', '--foreground': '#eef2f6', '--muted-foreground': '#94a3b8',
+      '--primary': '#0066b3', '--primary-foreground': '#ffffff',
+      '--secondary': '#1e2736', '--secondary-foreground': '#e2e8f0', '--code-foreground': '#7dd3fc'
+    };
+    for (const [k, v] of Object.entries(vars)) document.body.style.setProperty(k, v);
+  }
+  // =========================================================================
+  // 1. PORT CATALOG (15 REVISED BOTTOM PORTS + 1 SIDE PE GROUND SCREW)
+  // =========================================================================
+  const PORTS = [
+    { id: 1, code: 'DC', label: 'DC SWITCH (ZBENY)', group: 'CC', pos: [-174, -226, 34], cam: { yaw: 0.0, pitch: -1.46, dist: 165, pan: [-174, -220, 34] }, spec: 'Seccionadora CC rotativa · OFF (horiz.) / ON (vert.)', detail: 'Base circular preta sem anel vermelho, manopla esculpida ZBENY com parafuso inox central. Apenas arco branco OFF–ON no chassi.' },
+    { id: 2, code: 'PV1', label: 'PV1 (+ / −)', group: 'CC', pos: [-125, -234, 35], cam: { yaw: 0.0, pitch: -1.46, dist: 155, pan: [-125, -226, 35] }, spec: 'Solar 12 AWG · decape 6 mm · Voc < 600 V · 16 A', detail: 'Dois conectores MC4 pretos (linha + em z=+49, linha − em z=+21) com anel de vedação branco na base e tampas ovais removíveis.' },
+    { id: 3, code: 'PV2', label: 'PV2 (+ / −)', group: 'CC', pos: [-96, -234, 35], cam: { yaw: 0.0, pitch: -1.46, dist: 155, pan: [-96, -226, 35] }, spec: 'Solar 12 AWG · decape 6 mm · Voc < 600 V · 16 A', detail: 'Segundo MPPT em conectores MC4 pretos, dividido do PV1 por traço vertical branco na moldura serigrafada.' },
+    { id: 4, code: 'BAT', label: 'BAT (+ / −)', group: 'CC', pos: [-67, -234, 35], cam: { yaw: 0.0, pitch: -1.46, dist: 155, pan: [-67, -226, 35] }, spec: 'Cabo 8 AWG · decape 6 mm · 80–480 Vcc · 40 A', detail: 'Corpo superior azul-violeta/índigo (#383f8a) diferenciando da entrada FV, com bucha/tampa oval preta na ponta (IMG_9345).' },
+    { id: 5, code: 'MTR', label: 'METER/CT/RS485', group: 'Com.', pos: [-26, -228, 34], cam: { yaw: 0.0, pitch: -1.45, dist: 155, pan: [-26, -222, 34] }, spec: 'Conector 8 pinos · Pinos 1/2 RS485, 7/8 TC', detail: 'Alojamento quadrado preto com duas travas frontais/traseiras e tampa basculante. Não usado em Modo Backup limpo.' },
+    { id: 6, code: 'BMS', label: 'BMS (CAN / RJ45)', group: 'Com.', pos: [10, -224, 51], cam: { yaw: 0.0, pitch: -1.44, dist: 150, pan: [10, -220, 50] }, spec: 'RJ45 vedado · Comunicação CAN c/ bateria HV', detail: 'Porca hexagonal preta + prensa-cabo circular com tampa de borracha presa por alça curva na fileira frontal.' },
+    { id: 7, code: 'ANT', label: 'ANTENNA', group: 'Com.', pos: [10, -221, 17], cam: { yaw: 0.0, pitch: -1.46, dist: 145, pan: [10, -218, 18] }, spec: 'Conector coaxial SMA · Antena externa opcional', detail: 'Abaixo do BMS: anel de vedação laranja-avermelhado na base, porca bronze escura e capa cilíndrica preta sobre pino dourado.' },
+    { id: 8, code: 'VLV', label: 'Válvula de Respiro', group: 'Com.', pos: [45, -218, 46], cam: { yaw: 0.0, pitch: -1.45, dist: 155, pan: [56, -218, 34] }, spec: 'Equalização de pressão IP65 · Sem rótulo', detail: 'Plugue hexagonal preto rebaixado no canto superior esquerdo da placa de aço fixada por 4 parafusos inox.' },
+    { id: 9, code: 'DRM', label: 'DRM', group: 'Com.', pos: [73, -222, 46], cam: { yaw: 0.0, pitch: -1.45, dist: 155, pan: [62, -220, 44] }, spec: 'Prensa-cabo preto · Resposta à demanda', detail: 'Canto superior direito da placa de 4 parafusos inox; porca hexagonal e cúpula brilhante de vedação.' },
+    { id: 10, code: 'PR1', label: 'PARALLEL1', group: 'Com.', pos: [45, -222, 22], cam: { yaw: 0.0, pitch: -1.46, dist: 155, pan: [48, -220, 24] }, spec: 'Prensa-cabo preto · Sincronismo em paralelo', detail: 'Fileira inferior esquerda da placa de 4 parafusos inox para interligação de múltiplos inversores.' },
+    { id: 11, code: 'PR2', label: 'PARALLEL2', group: 'Com.', pos: [73, -222, 22], cam: { yaw: 0.0, pitch: -1.46, dist: 155, pan: [70, -220, 24] }, spec: 'Prensa-cabo preto · Sincronismo em paralelo', detail: 'Fileira inferior direita da placa de 4 parafusos inox.' },
+    { id: 12, code: 'LAN', label: 'LAN (Ethernet)', group: 'CA/Rede', pos: [110, -224, 50], cam: { yaw: 0.0, pitch: -1.44, dist: 155, pan: [110, -220, 48] }, spec: 'Porta Ethernet RJ45 vedada', detail: 'Posicionada acima e à esquerda do WiFi/4G/USB; tampa preta presa por rabicho de borracha diagonal.' },
+    { id: 13, code: 'WiFi', label: 'WiFi/4G/USB', group: 'CA/Rede', pos: [130, -224, 24], cam: { yaw: 0.0, pitch: -1.42, dist: 175, pan: [130, -234, 24] }, spec: 'Stick WEG PV Cloud · USB / 4G', detail: 'Deslocada em diagonal abaixo da LAN; tampa rosqueada com 6 abas de pega. Desmarque "Tampas" para ver o stick conectado.' },
+    { id: 14, code: 'EPS', label: 'EPS (Backup 220V)', group: 'CA/Rede', pos: [162, -230, 49], cam: { yaw: 0.0, pitch: -1.44, dist: 165, pan: [162, -224, 48] }, spec: 'Cabo 6,0 mm² · Corte 52,5 / PE 55 mm · dec. 12 mm', detail: 'Conector cilíndrico estriado Exceedconn na fileira frontal com tampa vazada em duas fendas em D (IMG_9291).' },
+    { id: 15, code: 'GRID', label: 'GRID (Rede CA)', group: 'CA/Rede', pos: [192, -232, 23], cam: { yaw: 0.0, pitch: -1.45, dist: 165, pan: [192, -224, 24] }, spec: 'Cabo 8–10 mm² · Disjuntor 63 A · 220 V / 60 Hz', detail: 'Porca hexagonal preta com tampa cilíndrica protetora roxa/violeta (#504a96), 3 frisos e fenda superior de trava.' },
+    { id: 16, code: 'PE', label: 'Terra PE (Lateral)', group: 'Terra', pos: [218, -168, -34], cam: { yaw: 1.48, pitch: -0.18, dist: 240, pan: [214, -160, -28] }, spec: 'Parafuso M5 · Torque 2,0 N·m · Terminal olhal', detail: 'Terminal de aterramento de proteção na lateral direita inferior próximo à etiqueta técnica (IMG_9300).' },
+  ];
+
+  const CAM_PRESETS = {
+    bottom_full: { yaw: 0.0, pitch: -1.51, dist: 560, pan: [0, -218, 32] },
+    zoom_cc:     { yaw: 0.0, pitch: -1.48, dist: 210, pan: [-115, -222, 34] },
+    zoom_com:    { yaw: 0.0, pitch: -1.48, dist: 210, pan: [24, -222, 34] },
+    zoom_ca:     { yaw: 0.0, pitch: -1.48, dist: 210, pan: [148, -222, 35] },
+    overview:    { yaw: 0.48, pitch: 0.16, dist: 840, pan: [0, -10, 0] },
+    front:       { yaw: 0.0, pitch: 0.02, dist: 680, pan: [0, 0, 40] },
+    rear:        { yaw: Math.PI, pitch: 0.04, dist: 760, pan: [0, 0, -40] },
+    side:        { yaw: 1.35, pitch: -0.05, dist: 740, pan: [0, -20, 0] },
+  };
+
+  // =========================================================================
+  // 2. MATH UTILITIES
+  // =========================================================================
+  const M4 = {
+    identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+    multiply(a, b) {
+      const o = new Float32Array(16);
+      for (let c = 0; c < 4; c++)
+        for (let r = 0; r < 4; r++)
+          o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      return o;
+    },
+    perspective(fovy, asp, n, f) {
+      const k = 1 / Math.tan(fovy / 2), nf = 1 / (n - f), o = new Float32Array(16);
+      o[0] = k / asp; o[5] = k; o[10] = (f + n) * nf; o[11] = -1; o[14] = 2 * f * n * nf;
+      return o;
+    },
+    lookAt(eye, tgt, up) {
+      let zx = eye[0]-tgt[0], zy = eye[1]-tgt[1], zz = eye[2]-tgt[2];
+      let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+      let xx = up[1]*zz-up[2]*zy, xy = up[2]*zx-up[0]*zz, xz = up[0]*zy-up[1]*zx;
+      l = Math.hypot(xx, xy, xz);
+      if (l < 1e-6) { xx = 1; xy = 0; xz = 0; } else { xx /= l; xy /= l; xz /= l; }
+      const yx = zy*xz-zz*xy, yy = zz*xx-zx*xz, yz = zx*xy-zy*xx;
+      return new Float32Array([
+        xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+        -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+        -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+        -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+      ]);
+    },
+    translate(x, y, z) { const m = M4.identity(); m[12] = x; m[13] = y; m[14] = z; return m; },
+    rotX(a) { const c = Math.cos(a), s = Math.sin(a), m = M4.identity(); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; },
+    rotY(a) { const c = Math.cos(a), s = Math.sin(a), m = M4.identity(); m[0] = c; m[2] = s; m[8] = -s; m[10] = c; return m; },
+    pivotRot(px, py, pz, axis, ang) {
+      const r = axis === 'x' ? M4.rotX(ang) : M4.rotY(ang);
+      return M4.multiply(M4.translate(px, py, pz), M4.multiply(r, M4.translate(-px, -py, -pz)));
+    },
+    project(vp, p, w, h) {
+      const x = vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12];
+      const y = vp[1]*p[0]+vp[5]*p[1]+vp[9]*p[2]+vp[13];
+      const z = vp[2]*p[0]+vp[6]*p[1]+vp[10]*p[2]+vp[14];
+      const cw = vp[3]*p[0]+vp[7]*p[1]+vp[11]*p[2]+vp[15];
+      if (cw <= 1e-4) return null;
+      return { x: (x/cw*0.5+0.5)*w, y: (1-(y/cw*0.5+0.5))*h, z: z/cw, w: cw };
+    }
+  };
+
+  // =========================================================================
+  // 3. MESH BUILDER
+  // =========================================================================
+  class MeshBuilder {
+    constructor(name, mat) {
+      this.name = name; this.mat = mat;
+      this.pos = []; this.nrm = []; this.uv = []; this.idx = [];
+    }
+    addTri(p0, p1, p2, n = null, uv0 = [0,0], uv1 = [0,0], uv2 = [0,0]) {
+      if (!n) {
+        const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+        const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
+        const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+        const l = Math.hypot(nx, ny, nz); if (l < 1e-8) return;
+        n = [nx/l, ny/l, nz/l];
+      }
+      const b = this.pos.length / 3;
+      this.pos.push(p0[0],p0[1],p0[2], p1[0],p1[1],p1[2], p2[0],p2[1],p2[2]);
+      this.nrm.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
+      this.uv.push(uv0[0],uv0[1], uv1[0],uv1[1], uv2[0],uv2[1]);
+      this.idx.push(b, b+1, b+2);
+    }
+    addQuad(p0, p1, p2, p3, n = null, uvs = [[0,0],[1,0],[1,1],[0,1]]) {
+      this.addTri(p0, p1, p2, n, uvs[0], uvs[1], uvs[2]);
+      this.addTri(p0, p2, p3, n, uvs[0], uvs[2], uvs[3]);
+    }
+    addBox(cx, cy, cz, sx, sy, sz) {
+      const hx=sx/2, hy=sy/2, hz=sz/2, x0=cx-hx, x1=cx+hx, y0=cy-hy, y1=cy+hy, z0=cz-hz, z1=cz+hz;
+      this.addQuad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
+      this.addQuad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
+      this.addQuad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);
+      this.addQuad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+      this.addQuad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);
+      this.addQuad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]);
+    }
+    addTexturedFrontQuad(cx, cy, cz, w, h) {
+      const hw = w/2, hh = h/2;
+      this.addQuad([cx-hw,cy-hh,cz],[cx+hw,cy-hh,cz],[cx+hw,cy+hh,cz],[cx-hw,cy+hh,cz],[0,0,1],[[0,1],[1,1],[1,0],[0,0]]);
+    }
+    addTexturedBottomQuad(cx, cy, cz, w, d) {
+      const hw = w/2, hd = d/2;
+      this.addQuad([cx-hw,cy,cz-hd],[cx+hw,cy,cz-hd],[cx+hw,cy,cz+hd],[cx-hw,cy,cz+hd],[0,-1,0],[[0,1],[1,1],[1,0],[0,0]]);
+    }
+    addTexturedSideQuad(x, cy, cz, d, h, dir = 1) {
+      const hd = d/2, hh = h/2;
+      if (dir >= 0) this.addQuad([x,cy-hh,cz+hd],[x,cy-hh,cz-hd],[x,cy+hh,cz-hd],[x,cy+hh,cz+hd],[1,0,0],[[0,1],[1,1],[1,0],[0,0]]);
+      else this.addQuad([x,cy-hh,cz-hd],[x,cy-hh,cz+hd],[x,cy+hh,cz+hd],[x,cy+hh,cz-hd],[-1,0,0],[[0,1],[1,1],[1,0],[0,0]]);
+    }
+    roundedProfile(pw, ph, pr, segs) {
+      pr = Math.min(pr, pw*0.49, ph*0.49);
+      const hw = pw/2-pr, hh = ph/2-pr;
+      const cs = [[hw,hh,0,Math.PI/2],[-hw,hh,Math.PI/2,Math.PI],[-hw,-hh,Math.PI,1.5*Math.PI],[hw,-hh,1.5*Math.PI,2*Math.PI]];
+      const pts = [];
+      for (const [ox, oy, a0, a1] of cs)
+        for (let i = 0; i <= segs; i++) {
+          const a = a0 + (a1 - a0) * (i / segs);
+          pts.push([ox + pr * Math.cos(a), oy + pr * Math.sin(a)]);
+        }
+      return pts;
+    }
+    addRoundedExtrusionZ(cx, cy, z0, z1, w, h, r, bf = 0, bb = 0, segs = 8) {
+      const rings = [];
+      if (bb > 0) { rings.push([z0, this.roundedProfile(w-2*bb,h-2*bb,Math.max(1,r-bb),segs)]); rings.push([z0+bb, this.roundedProfile(w,h,r,segs)]); }
+      else rings.push([z0, this.roundedProfile(w,h,r,segs)]);
+      if (bf > 0) { rings.push([z1-bf, this.roundedProfile(w,h,r,segs)]); rings.push([z1, this.roundedProfile(w-2*bf,h-2*bf,Math.max(1,r-bf),segs)]); }
+      else rings.push([z1, this.roundedProfile(w,h,r,segs)]);
+      for (let ri = 0; ri < rings.length - 1; ri++) {
+        const [za, pa] = rings[ri], [zb, pb] = rings[ri+1], n = pa.length;
+        for (let i = 0; i < n; i++) {
+          const j = (i+1)%n;
+          this.addQuad([cx+pa[i][0],cy+pa[i][1],za],[cx+pa[j][0],cy+pa[j][1],za],[cx+pb[j][0],cy+pb[j][1],zb],[cx+pb[i][0],cy+pb[i][1],zb]);
+        }
+      }
+      const [zf, pf] = rings[rings.length-1], [zb, pb] = rings[0], n = pf.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i+1)%n;
+        this.addTri([cx,cy,zf],[cx+pf[i][0],cy+pf[i][1],zf],[cx+pf[j][0],cy+pf[j][1],zf],[0,0,1]);
+        this.addTri([cx,cy,zb],[cx+pb[j][0],cy+pb[j][1],zb],[cx+pb[i][0],cy+pb[i][1],zb],[0,0,-1]);
+      }
+    }
+    addRoundedExtrusionY(cx, y0, y1, cz, w, d, r, bevel = 0, segs = 6) {
+      if (y1 < y0) [y0, y1] = [y1, y0];
+      const rings = [];
+      if (bevel > 0) {
+        rings.push([y0, this.roundedProfile(w-2*bevel, d-2*bevel, Math.max(0.5, r-bevel), segs)]);
+        rings.push([y0+bevel, this.roundedProfile(w, d, r, segs)]);
+      } else rings.push([y0, this.roundedProfile(w, d, r, segs)]);
+      rings.push([y1, this.roundedProfile(w, d, r, segs)]);
+      for (let ri = 0; ri < rings.length - 1; ri++) {
+        const [ya, pa] = rings[ri], [yb, pb] = rings[ri+1], n = pa.length;
+        for (let i = 0; i < n; i++) {
+          const j = (i+1)%n;
+          this.addQuad([cx+pa[j][0],ya,cz+pa[j][1]],[cx+pa[i][0],ya,cz+pa[i][1]],[cx+pb[i][0],yb,cz+pb[i][1]],[cx+pb[j][0],yb,cz+pb[j][1]]);
+        }
+      }
+      const [yb, pb] = rings[0], [yt, pt] = rings[rings.length-1], n = pb.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i+1)%n;
+        this.addTri([cx,yb,cz],[cx+pb[i][0],yb,cz+pb[i][1]],[cx+pb[j][0],yb,cz+pb[j][1]],[0,-1,0]);
+        this.addTri([cx,yt,cz],[cx+pt[j][0],yt,cz+pt[j][1]],[cx+pt[i][0],yt,cz+pt[i][1]],[0,1,0]);
+      }
+    }
+    addCylinderY(cx, y0, y1, cz, r0, r1 = r0, segs = 18) {
+      if (y1 < y0) { [y0,y1]=[y1,y0]; [r0,r1]=[r1,r0]; }
+      for (let i = 0; i < segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const p00=[cx+r0*c0,y0,cz+r0*s0], p01=[cx+r0*c1,y0,cz+r0*s1], p10=[cx+r1*c0,y1,cz+r1*s0], p11=[cx+r1*c1,y1,cz+r1*s1];
+        this.addQuad(p01, p00, p10, p11);
+        this.addTri([cx,y0,cz], p00, p01, [0,-1,0]);
+        this.addTri([cx,y1,cz], p11, p10, [0,1,0]);
+      }
+    }
+    addRingY(cx, y0, y1, cz, rIn, rOut, segs = 24) {
+      if (y1 < y0) [y0, y1] = [y1, y0];
+      for (let i = 0; i < segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const o00=[cx+rOut*c0,y0,cz+rOut*s0], o01=[cx+rOut*c1,y0,cz+rOut*s1];
+        const o10=[cx+rOut*c0,y1,cz+rOut*s0], o11=[cx+rOut*c1,y1,cz+rOut*s1];
+        const i00=[cx+rIn*c0,y0,cz+rIn*s0], i01=[cx+rIn*c1,y0,cz+rIn*s1];
+        const i10=[cx+rIn*c0,y1,cz+rIn*s0], i11=[cx+rIn*c1,y1,cz+rIn*s1];
+        this.addQuad(o01, o00, o10, o11);
+        this.addQuad(i00, i01, i11, i10);
+        this.addQuad(i00, o00, o01, i01, [0,-1,0]);
+        this.addQuad(o10, i10, i11, o11, [0,1,0]);
+      }
+    }
+    addCylinderZ(cx, cy, z0, z1, r, segs = 16) {
+      if (z1 < z0) [z0,z1]=[z1,z0];
+      for (let i = 0; i < segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const p00=[cx+r*c0,cy+r*s0,z0], p01=[cx+r*c1,cy+r*s1,z0], p10=[cx+r*c0,cy+r*s0,z1], p11=[cx+r*c1,cy+r*s1,z1];
+        this.addQuad(p00, p01, p11, p10);
+        this.addTri([cx,cy,z0], p01, p00, [0,0,-1]);
+        this.addTri([cx,cy,z1], p10, p11, [0,0,1]);
+      }
+    }
+    addCylinderX(x0, x1, cy, cz, r, segs = 16) {
+      if (x1 < x0) [x0,x1]=[x1,x0];
+      for (let i = 0; i < segs; i++) {
+        const a0=2*Math.PI*i/segs, a1=2*Math.PI*((i+1)%segs)/segs;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const p00=[x0,cy+r*c0,cz+r*s0], p01=[x0,cy+r*c1,cz+r*s1], p10=[x1,cy+r*c0,cz+r*s0], p11=[x1,cy+r*c1,cz+r*s1];
+        this.addQuad(p00, p01, p11, p10);
+        this.addTri([x0,cy,cz], p01, p00, [-1,0,0]);
+        this.addTri([x1,cy,cz], p10, p11, [1,0,0]);
+      }
+    }
+    addTube(pts, radius, segs = 8) {
+      const rings = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i-1)], b = pts[Math.min(pts.length-1, i+1)];
+        let tx = b[0]-a[0], ty = b[1]-a[1], tz = b[2]-a[2];
+        const tl = Math.hypot(tx,ty,tz) || 1; tx/=tl; ty/=tl; tz/=tl;
+        const up = Math.abs(tz) < 0.85 ? [0,0,1] : [1,0,0];
+        let bx = ty*up[2]-tz*up[1], by = tz*up[0]-tx*up[2], bz = tx*up[1]-ty*up[0];
+        const bl = Math.hypot(bx,by,bz) || 1; bx/=bl; by/=bl; bz/=bl;
+        const nx = by*tz-bz*ty, ny = bz*tx-bx*tz, nz = bx*ty-by*tx;
+        const r = [];
+        for (let s = 0; s < segs; s++) {
+          const ang = 2*Math.PI*s/segs, ca = Math.cos(ang), sa = Math.sin(ang);
+          r.push([pts[i][0]+radius*(ca*nx+sa*bx), pts[i][1]+radius*(ca*ny+sa*by), pts[i][2]+radius*(ca*nz+sa*bz)]);
+        }
+        rings.push(r);
+      }
+      for (let i = 0; i < rings.length - 1; i++)
+        for (let s = 0; s < segs; s++) {
+          const ns = (s+1)%segs;
+          this.addQuad(rings[i][s], rings[i][ns], rings[i+1][ns], rings[i+1][s]);
+        }
+    }
+  }
+
+  // =========================================================================
+  // 4. MATERIALS & HIGH-RES PROCEDURAL TEXTURES
+  // =========================================================================
+  const MATERIALS = {
+    chassis_charcoal:  { rgba: [0.165, 0.188, 0.212, 1], metallic: 0.26, roughness: 0.46 },
+    plate_slate:       { rgba: [0.205, 0.230, 0.258, 1], metallic: 0.28, roughness: 0.44 },
+    faceplate_white:   { rgba: [0.955, 0.962, 0.972, 1], metallic: 0.04, roughness: 0.30 },
+    heatsink_aluminum: { rgba: [0.185, 0.208, 0.235, 1], metallic: 0.68, roughness: 0.44 },
+    inductor_cast:     { rgba: [0.255, 0.280, 0.308, 1], metallic: 0.58, roughness: 0.48 },
+    hmi_bezel:         { rgba: [0.055, 0.060, 0.068, 1], metallic: 0.05, roughness: 0.24 },
+    hmi_face_tex:      { rgba: [1, 1, 1, 1],             metallic: 0.04, roughness: 0.20, tex: 'hmi' },
+    weg_logo_tex:      { rgba: [1, 1, 1, 1],             metallic: 0.02, roughness: 0.30, tex: 'weg' },
+    bottom_silk_tex:   { rgba: [1, 1, 1, 1],             metallic: 0.20, roughness: 0.46, tex: 'bottom' },
+    side_right_tex:    { rgba: [1, 1, 1, 1],             metallic: 0.04, roughness: 0.36, tex: 'side_right' },
+    side_left_tex:     { rgba: [1, 1, 1, 1],             metallic: 0.04, roughness: 0.36, tex: 'side_left' },
+    wifi_qr_tex:       { rgba: [1, 1, 1, 1],             metallic: 0.02, roughness: 0.35, tex: 'wifiqr' },
+    mc4_indigo:        { rgba: [0.155, 0.180, 0.470, 1], metallic: 0.08, roughness: 0.40 },
+    grid_violet:       { rgba: [0.255, 0.228, 0.545, 1], metallic: 0.06, roughness: 0.38 },
+    ant_orange:        { rgba: [0.64, 0.22, 0.13, 1],    metallic: 0.04, roughness: 0.48 },
+    ant_bronze:        { rgba: [0.25, 0.19, 0.16, 1],    metallic: 0.45, roughness: 0.44 },
+    dark_plastic:      { rgba: [0.075, 0.082, 0.095, 1], metallic: 0.06, roughness: 0.44 },
+    gloss_plastic:     { rgba: [0.052, 0.058, 0.070, 1], metallic: 0.16, roughness: 0.22 },
+    recess_black:      { rgba: [0.020, 0.024, 0.030, 1], metallic: 0.02, roughness: 0.85 },
+    handle_rubber:     { rgba: [0.10, 0.11, 0.125, 1],   metallic: 0.0,  roughness: 0.78 },
+    steel_galvanized:  { rgba: [0.76, 0.80, 0.84, 1],    metallic: 0.88, roughness: 0.24 },
+    brass:             { rgba: [0.78, 0.62, 0.22, 1],    metallic: 0.90, roughness: 0.26 },
+    led_green:         { rgba: [0.14, 0.92, 0.40, 1],    metallic: 0.0,  roughness: 0.15, emissive: 0.75 },
+  };
+
+  function makeWegLogoCanvas() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f7f9fc'; ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#00579d'; ctx.fillStyle = '#00579d'; ctx.lineWidth = 14;
+    ctx.strokeRect(24, 24, 464, 184);
+    ctx.font = '900 132px "Arial Black", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('weg', 256, 114);
+    ctx.fillRect(24, 194, 464, 16); ctx.fillRect(365, 210, 123, 24); ctx.fillRect(24, 220, 341, 14);
+    return c;
+  }
+
+  function makeHmiCanvas() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 1216;
+    const ctx = c.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#141517'; ctx.fillRect(0, 0, 512, 608);
+    ctx.fillStyle = '#0d0e10'; ctx.fillRect(58, 108, 396, 206);
+    const grad = ctx.createLinearGradient(68, 118, 68, 304);
+    grad.addColorStop(0, '#8ead1a'); grad.addColorStop(1, '#6f8b10');
+    ctx.fillStyle = grad; ctx.fillRect(68, 118, 376, 186);
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    for (let y = 122; y < 302; y += 5) ctx.fillRect(68, y, 376, 1);
+    ctx.fillStyle = '#141c05'; ctx.textAlign = 'left';
+    ctx.font = 'bold 25px monospace'; ctx.fillText('==MODO BACKUP===', 82, 152);
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('SIW200H M050 W00', 84, 196);
+    ctx.fillText('EPS: 220V / 60Hz', 84, 238);
+    ctx.fillText('STATUS: NORMAL', 84, 280);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#4a3030'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('!', 150, 382);
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(256, 372, 9, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(256, 372, 17, -0.7, 0.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(256, 372, 17, Math.PI-0.7, Math.PI+0.7); ctx.stroke();
+    ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.moveTo(352,358); ctx.lineTo(376,372); ctx.lineTo(352,386); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(88, 418); ctx.lineTo(424, 418); ctx.stroke();
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 6.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(128,494); ctx.lineTo(128,454); ctx.lineTo(114,468); ctx.moveTo(128,454); ctx.lineTo(142,468); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(212,454); ctx.lineTo(212,494); ctx.lineTo(198,480); ctx.moveTo(212,494); ctx.lineTo(226,480); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(282,476); ctx.lineTo(294,490); ctx.lineTo(316,460); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(398,462); ctx.lineTo(398,478); ctx.lineTo(370,478); ctx.moveTo(382,466); ctx.lineTo(370,478); ctx.lineTo(382,490); ctx.stroke();
+    return c;
+  }
+
+  // 2048 x 512 power-of-two high-res silkscreen matching IMG_9281–IMG_9291 pixel-for-pixel
+  function makeBottomSilkCanvas() {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2a3036'; ctx.fillRect(0, 0, 2048, 512);
+    // Subtle cast aluminum grain
+    ctx.fillStyle = 'rgba(255,255,255,0.015)';
+    for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 2048, 2);
+
+    // Coordinate map: x in [-213, +213] -> u in [0, 2048]; z in [+72, -8] -> v in [0, 512]
+    const mx = x => ((x + 213) / 426) * 2048;
+    const mz = z => ((72 - z) / 80) * 512;
+    const sx = w => (w / 426) * 2048;
+    const sz = d => (d / 80) * 512;
+
+    ctx.strokeStyle = '#eef2f6';
+    ctx.fillStyle = '#eef2f6';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 1. DC SWITCH arc OFF -> ON (no "DC SWITCH" text per real IMG_9282/9319)
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(mx(-174), mz(34), sx(25.5), Math.PI, -Math.PI / 2, false);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('ON', mx(-171), mz(62));
+    ctx.save();
+    ctx.translate(mx(-202), mz(33));
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('OFF', 0, 0);
+    ctx.restore();
+
+    // 2. White rounded U-frame around PV1 | PV2 (x=-139..-82, z=5..62)
+    const drawUFrame = (x0, x1, zBot, zTop, r) => {
+      ctx.beginPath();
+      ctx.moveTo(mx(x0), mz(zTop));
+      ctx.lineTo(mx(x0), mz(zBot + r));
+      ctx.quadraticCurveTo(mx(x0), mz(zBot), mx(x0 + r), mz(zBot));
+      ctx.lineTo(mx(x1 - r), mz(zBot));
+      ctx.quadraticCurveTo(mx(x1), mz(zBot), mx(x1), mz(zBot + r));
+      ctx.lineTo(mx(x1), mz(zTop));
+      ctx.stroke();
+    };
+    ctx.lineWidth = 4;
+    drawUFrame(-139, -82, 5, 62, 4);
+    ctx.beginPath();
+    ctx.moveTo(mx(-110.5), mz(62));
+    ctx.lineTo(mx(-110.5), mz(12));
+    ctx.stroke();
+    // Break bottom line behind PV1 & PV2 labels
+    ctx.fillStyle = '#2a3036';
+    ctx.fillRect(mx(-133.5), mz(8.5), sx(17), sz(7));
+    ctx.fillRect(mx(-104.5), mz(8.5), sx(17), sz(7));
+    ctx.fillStyle = '#eef2f6';
+    ctx.font = 'bold 27px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('PV1', mx(-125), mz(5));
+    ctx.fillText('PV2', mx(-96), mz(5));
+
+    // 3. White rounded U-frame around BAT (x=-79..-55, z=5..62) + polarity + / -
+    drawUFrame(-79, -55, 5, 62, 4);
+    ctx.fillStyle = '#2a3036';
+    ctx.fillRect(mx(-75.5), mz(8.5), sx(17), sz(7));
+    ctx.fillStyle = '#eef2f6';
+    ctx.fillText('BAT', mx(-67), mz(5));
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('+', mx(-49), mz(49));
+    ctx.fillText('−', mx(-49), mz(21));
+
+    // 4. METER/CT/RS485
+    ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('METER/CT/RS485', mx(-26), mz(4));
+
+    // 5. BMS & ANTENNA
+    ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('BMS', mx(10), mz(33));
+    ctx.fillText('ANTENNA', mx(10), mz(1.5));
+
+    // 6. Bolted 4-screw plate backdrop outline (labels sit on plate too)
+    ctx.fillStyle = '#343b42';
+    ctx.fillRect(mx(28), mz(63), sx(62), sz(58));
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(mx(28), mz(63), sx(62), sz(58));
+
+    ctx.fillStyle = '#eef2f6';
+    ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('DRM', mx(73), mz(59.5));
+    ctx.font = 'bold 19px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('PARALLEL1', mx(45), mz(8));
+    ctx.fillText('PARALLEL2', mx(73), mz(8));
+
+    // 7. LAN, WiFi/4G/USB, EPS, GRID
+    ctx.font = 'bold 25px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('LAN', mx(110), mz(31.5));
+    ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('WiFi/4G/USB', mx(128), mz(2));
+    ctx.font = 'bold 27px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('EPS', mx(162), mz(22.5));
+    ctx.fillText('GRID', mx(192), mz(1.5));
+
+    return c;
+  }
+
+  function makeRightLabelCanvas() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#00579d'; ctx.fillRect(0, 0, 512, 74);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('weg', 24, 48);
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'right'; ctx.fillText('SIW200H M050 W00', 488, 46);
+    ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left'; ctx.font = 'bold 19px sans-serif';
+    [
+      'Inversor Híbrido Monofásico 5 kW',
+      'Tensão Máx. CC (FV): 600 Vcc',
+      'Faixa MPPT: 80 – 550 Vcc | 2 MPPTs',
+      'Bateria HV: 80 – 480 Vcc (LFP)',
+      'Saída CA / EPS: 220 Vca | 60 Hz | 22,7 A',
+      'Grau de Proteção: IP65 | NBR 16149',
+    ].forEach((r, i) => ctx.fillText(r, 24, 128 + i * 44));
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.strokeRect(24, 404, 464, 84);
+    ctx.font = 'bold 22px monospace'; ctx.fillText('CE  INMETRO  IP65', 44, 454);
+    return c;
+  }
+
+  function makeLeftLabelCanvas() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2d3238'; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(24, 24, 464, 146);
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('ATENÇÃO — ALTA TENSÃO CC', 44, 68);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Desligue DC SWITCH e disjuntor CA', 44, 108);
+    ctx.fillText('Aguarde 5 min antes de abrir tampas.', 44, 138);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(24, 196, 464, 292);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 20px monospace'; ctx.fillText('PINOUT — COMUNICAÇÃO', 42, 238);
+    ctx.font = '18px monospace';
+    ctx.fillText('BMS:      CANH / CANL (WEG HV)', 42, 286);
+    ctx.fillText('METER/CT: 1/2 RS485 | 7/8 CT', 42, 326);
+    ctx.fillText('DRM:      DRM1/5 – DRM4/8', 42, 366);
+    ctx.fillText('PARALLEL: SYNC_A / SYNC_B', 42, 406);
+    ctx.fillText('INMETRO:  004512/2023', 42, 458);
+    return c;
+  }
+
+  function makeWifiQrCanvas() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = '#0f172a';
+    const cell = 14, ox = 44, oy = 32;
+    const drawFinder = (gx, gy) => {
+      ctx.fillRect(ox+gx*cell, oy+gy*cell, 4*cell, 4*cell);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(ox+(gx+1)*cell, oy+(gy+1)*cell, 2*cell, 2*cell);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(ox+(gx+1.5)*cell, oy+(gy+1.5)*cell, cell, cell);
+    };
+    drawFinder(0, 0); drawFinder(8, 0); drawFinder(0, 8);
+    for (let r = 0; r < 12; r++)
+      for (let k = 0; k < 12; k++)
+        if ((r*7+k*13)%3 === 0 && !(r<5&&k<5) && !(r<5&&k>7) && !(r>7&&k<5))
+          ctx.fillRect(ox+k*cell, oy+r*cell, cell-2, cell-2);
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.fillText('WEG PV CLOUD', 128, 245);
+    return c;
+  }
+
+  // =========================================================================
+  // 5. BUILD PHOTO-ACCURATE INVERTER-ONLY 3D GEOMETRY
+  // =========================================================================
+  function buildInverterScene() {
+    const meshes = {};
+    const add = (id, mat, fn) => { const m = new MeshBuilder(id, mat); fn(m); meshes[id] = m; return m; };
+
+    // A. Main dark-charcoal body (z: -26 .. +72) + Front white cover (z: +72 .. +92.5)
+    add('inv_body', 'chassis_charcoal', m => m.addRoundedExtrusionZ(0, 0, -26, 72, 434, 418, 16, 2, 2, 10));
+    add('inv_front', 'faceplate_white', m => {
+      m.addRoundedExtrusionZ(0, 0, 72, 92.5, 432, 416, 15, 3, 0, 10);
+      // Lower overhanging white cover segments leaving 3 recessed drainage cutouts (IMG_9281)
+      const lipSegs = [[-213, -158], [-120, -34], [14, 146], [178, 213]];
+      for (const [x0, x1] of lipSegs) {
+        m.addBox((x0+x1)/2, -210.2, 82.8, x1-x0, 2.5, 19.5);
+      }
+      // Two small white clip bosses near outer ends
+      m.addBox(-176, -211.0, 76.5, 8, 3.0, 6);
+      m.addBox(184, -211.0, 76.5, 8, 3.0, 6);
+    });
+    add('inv_screws', 'steel_galvanized', m => {
+      for (const sx of [-193, 193]) for (const sy of [-185, 185]) m.addCylinderZ(sx, sy, 91.5, 93.6, 4.8, 14);
+    });
+    add('inv_logo', 'weg_logo_tex', m => m.addTexturedFrontQuad(0, 106, 92.9, 80, 40));
+    add('inv_hmi_bezel', 'hmi_bezel', m => m.addRoundedExtrusionZ(0, -64, 92.0, 95.5, 108, 128, 13, 1.8, 0, 8));
+    add('inv_hmi_face', 'hmi_face_tex', m => m.addTexturedFrontQuad(0, -64, 95.8, 94, 112));
+    add('inv_handles', 'handle_rubber', m => {
+      for (const side of [-1, 1]) {
+        m.addBox(side*216.5, 0, 22, 4.5, 114, 32);
+        for (const ry of [-32,-16,0,16,32]) m.addBox(side*218.2, ry, 22, 2.0, 6, 22);
+      }
+    });
+    add('inv_label_right', 'side_right_tex', m => m.addTexturedSideQuad(217.6, 114, 22, 76, 76, 1));
+    add('inv_label_left', 'side_left_tex', m => m.addTexturedSideQuad(-217.6, 114, 22, 76, 76, -1));
+    add('inv_gnd_pe', 'brass', m => {
+      m.addCylinderX(212, 222, -168, -34, 6.5, 14);
+      m.addCylinderX(222, 227, -168, -34, 4.8, 6);
+    });
+
+    // B. Rear Heatsink — 21 full-height fins (left/center) + vertical 4-lobe inductor housing (right, x=+150) per IMG_9334.JPG
+    add('inv_heatsink', 'heatsink_aluminum', m => {
+      m.addRoundedExtrusionZ(0, 0, -30, -25.5, 434, 418, 12, 0, 1.5, 8);
+      // 13 left fins (-206 .. -26 step 15) + 8 center-right fins (-8 .. +97 step 15)
+      for (let i = 0; i < 13; i++) m.addBox(-206 + i * 15, 0, -55, 3.2, 412, 58);
+      for (let i = 0; i < 8; i++)  m.addBox(-8 + i * 15, 0, -55, 3.2, 412, 58);
+      // Outer left & right chassis side flanges enclosing heatsink & inductor
+      m.addBox(-215.2, 0, -7, 3.5, 418, 158);
+      m.addBox(215.2, 0, -7, 3.5, 418, 158);
+    });
+    add('inv_inductor', 'inductor_cast', m => {
+      // Smooth rounded vertical main block directly behind WiFi/4G/USB, EPS & GRID (x = 150)
+      m.addRoundedExtrusionZ(150, 0, -82, -26, 82, 388, 14, 0, 3.5, 8);
+      // 4 sculpted side-ear lobes along Y
+      for (const ly of [-142, -47, 47, 142]) {
+        m.addRoundedExtrusionZ(150, ly, -78, -32, 94, 72, 12, 0, 3.0, 6);
+      }
+      // 5 thin vertical ribs on the rear face
+      for (const rx of [126, 138, 150, 162, 174]) {
+        m.addBox(rx, 0, -83.0, 2.2, 372, 2.4);
+      }
+    });
+    add('inv_rear_screws', 'steel_galvanized', m => {
+      // Mounting flange screw inserts visible in IMG_9322
+      m.addCylinderY(198, -208, -204, -54, 4.2, 4.2, 12);
+      m.addCylinderZ(106, -196, -34, -29, 3.2, 10);
+      m.addCylinderZ(196, -196, -34, -29, 3.2, 10);
+      m.addCylinderZ(106, -110, -34, -29, 3.2, 10);
+    });
+
+    // Optional Wall Mounting Bracket (hidden by default in macro view)
+    add('bracket', 'steel_galvanized', m => {
+      m.addBox(0, 140, -98, 320, 96, 5);
+      m.addBox(0, 186, -91, 320, 6, 14);
+      m.addBox(0, 94, -93, 320, 6, 10);
+      for (const [bx, by] of [[-135,166],[0,166],[135,166],[-85,114],[85,114]]) m.addCylinderZ(bx, by, -104, -92, 6.8, 6);
+    });
+
+    // C. Bottom Bulkhead (426 x 80 mm, z: -8 .. +72) + Rear Raised Cast Rib + High-res Silkscreen
+    add('bot_plate', 'chassis_charcoal', m => {
+      m.addBox(0, -207.2, 32, 426, 4.0, 80);
+      m.addBox(0, -210.0, -9.5, 426, 3.5, 3.0);
+    });
+    add('bot_silk', 'bottom_silk_tex', m => m.addTexturedBottomQuad(0, -209.35, 32, 426, 80));
+
+    // 1. DC SWITCH (x=-174, z=34) — NO red ring!
+    add('dc_base', 'dark_plastic', m => m.addCylinderY(-174, -215.5, -209, 34, 20.5, 21.5, 28));
+    add('dc_handle', 'dark_plastic', m => {
+      m.addRoundedExtrusionY(-174, -234.5, -215.5, 34, 46, 13.5, 4.0, 1.2, 6);
+      m.addBox(-192, -225, 34, 14, 17, 10);
+    });
+    add('dc_screw', 'steel_galvanized', m => m.addCylinderY(-174, -235.1, -234.2, 34, 2.7, 2.7, 12));
+
+    // 2–4. PV1 (-125), PV2 (-96), BAT (-67) MC4 Connectors (+ at z=49, − at z=21)
+    add('mc4_orings', 'faceplate_white', m => {
+      for (const cx of [-125, -96, -67]) for (const cz of [49, 21]) m.addCylinderY(cx, -210.4, -209, cz, 9.8, 9.9, 18);
+    });
+    add('mc4_pv_body', 'dark_plastic', m => {
+      for (const cx of [-125, -96]) for (const cz of [49, 21]) {
+        m.addCylinderY(cx, -221, -210.4, cz, 8.8, 9.0, 16);
+        m.addBox(cx, -229, cz, 15.5, 16, 12.5);
+        // Side clip ridges
+        m.addBox(cx - 8.4, -228, cz, 1.8, 12, 6);
+        m.addBox(cx + 8.4, -228, cz, 1.8, 12, 6);
+      }
+    });
+    add('mc4_bat_indigo', 'mc4_indigo', m => {
+      for (const cz of [49, 21]) {
+        m.addCylinderY(-67, -226, -210.4, cz, 8.8, 9.0, 16);
+        m.addBox(-67, -222, cz, 15.5, 9, 12.5);
+        m.addBox(-67 - 8.4, -221, cz, 1.8, 8, 6);
+        m.addBox(-67 + 8.4, -221, cz, 1.8, 8, 6);
+      }
+    });
+    add('mc4_bat_lower', 'dark_plastic', m => {
+      for (const cz of [49, 21]) m.addBox(-67, -231.5, cz, 15.5, 11, 12.5);
+    });
+    add('mc4_caps', 'dark_plastic', m => {
+      for (const cx of [-125, -96, -67]) for (const cz of [49, 21]) {
+        m.addRoundedExtrusionY(cx, -243, -237, cz, 20.0, 12.8, 6.2, 0.8, 6);
+      }
+    });
+    add('mc4_pins_open', 'brass', m => {
+      for (const cx of [-125, -96, -67]) for (const cz of [49, 21]) {
+        m.addCylinderY(cx, -235, -222, cz, 2.1, 2.1, 10);
+      }
+    });
+
+    // 5. METER/CT/RS485 (x=-26, z=34)
+    add('meter_housing', 'dark_plastic', m => {
+      m.addRoundedExtrusionY(-26, -231, -209, 34, 29, 30, 3.5, 0, 4);
+      m.addBox(-26, -222, 50, 13, 18, 4);
+      m.addBox(-26, -222, 18, 13, 18, 4);
+    });
+    add('meter_cap', 'dark_plastic', m => {
+      m.addRoundedExtrusionY(-26, -234.5, -231, 34, 27, 27, 4.0, 0.8, 4);
+      m.addBox(-26, -235.0, 34, 9, 1.2, 12);
+    });
+    add('meter_open', 'recess_black', m => m.addBox(-26, -231.2, 34, 20, 2.0, 18));
+    add('meter_pins', 'brass', m => {
+      for (let i = 0; i < 8; i++) m.addCylinderY(-33 + i*2.0, -232.8, -229.5, 34, 0.55, 0.55, 6);
+    });
+
+    // 6. BMS (x=10, z=51)
+    add('bms_base', 'dark_plastic', m => {
+      m.addCylinderY(10, -215, -209, 51, 13.0, 13.2, 6);
+      m.addCylinderY(10, -225, -215, 51, 11.0, 11.4, 18);
+    });
+    add('bms_cap', 'dark_plastic', m => {
+      m.addCylinderY(10, -229.5, -225, 51, 12.4, 12.4, 20);
+      m.addCylinderY(10, -230.8, -229.5, 51, 2.4, 2.4, 10);
+      m.addTube([[10,-229.5,51],[12,-227,62],[2,-222,63],[-1,-218,52]], 1.0, 6);
+    });
+    add('bms_open', 'recess_black', m => m.addCylinderY(10, -225.4, -224.2, 51, 8.2, 8.2, 14));
+
+    // 7. ANTENNA (x=10, z=17)
+    add('ant_base', 'ant_orange', m => m.addCylinderY(10, -210.2, -209, 17, 9.3, 9.4, 18));
+    add('ant_nut', 'ant_bronze', m => m.addCylinderY(10, -213.0, -210.2, 17, 8.9, 8.9, 18));
+    add('ant_cap', 'gloss_plastic', m => m.addCylinderY(10, -227.0, -213.0, 17, 4.2, 4.4, 14));
+    add('ant_open', 'brass', m => m.addCylinderY(10, -224.0, -213.0, 17, 3.3, 3.3, 12));
+
+    // 8–11. Bolted 4-Screw Plate (x=59, z=34, 62x58 mm) + Valve / DRM / PARALLEL1 / PARALLEL2
+    add('comm_plate', 'plate_slate', m => m.addBox(59, -210.25, 34, 62, 2.5, 58));
+    add('comm_screws', 'steel_galvanized', m => {
+      for (const sx of [33, 85]) for (const sz of [10, 58]) {
+        m.addCylinderY(sx, -213.2, -211.2, sz, 3.4, 3.6, 14);
+      }
+    });
+    add('comm_valve', 'dark_plastic', m => m.addCylinderY(45, -218, -211.5, 46, 9.5, 9.8, 6));
+    add('comm_glands', 'gloss_plastic', m => {
+      for (const [gx, gz] of [[73, 46], [45, 22], [73, 22]]) {
+        m.addCylinderY(gx, -218, -211.5, gz, 8.8, 9.0, 6);
+        m.addCylinderY(gx, -225.5, -218, gz, 7.8, 8.2, 16);
+        m.addCylinderY(gx, -226.8, -225.5, gz, 5.2, 7.4, 14);
+      }
+    });
+
+    // 12. LAN (x=110, z=50)
+    add('lan_base', 'dark_plastic', m => {
+      m.addCylinderY(110, -215, -209, 50, 13.5, 13.7, 6);
+      m.addCylinderY(110, -225, -215, 50, 11.4, 11.6, 18);
+    });
+    add('lan_cap', 'dark_plastic', m => {
+      m.addCylinderY(110, -229.5, -225, 50, 12.6, 12.6, 20);
+      m.addCylinderY(110, -230.8, -229.5, 50, 2.5, 2.5, 10);
+      m.addTube([[110,-229.5,50],[102,-228,58],[94,-226.5,66]], 1.2, 6);
+    });
+    add('lan_open', 'recess_black', m => m.addCylinderY(110, -225.4, -224.2, 50, 8.5, 8.5, 14));
+
+    // 13. WiFi/4G/USB (x=130, z=24) — factory notched cap OR WEG Wi-Fi stick!
+    add('wifi_base', 'dark_plastic', m => {
+      m.addCylinderY(130, -215, -209, 24, 15.0, 15.2, 6);
+      m.addCylinderY(130, -223, -215, 24, 13.0, 13.3, 20);
+    });
+    add('wifi_cap', 'dark_plastic', m => {
+      m.addCylinderY(130, -228.5, -223, 24, 13.8, 13.8, 20);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        m.addBox(130 + Math.cos(a)*13.8, -225.8, 24 + Math.sin(a)*13.8, 3.2, 5.2, 3.2);
+      }
+      m.addCylinderY(130, -229.8, -228.5, 24, 2.5, 2.5, 10);
+      m.addTube([[130,-229.5,24],[140,-226,31],[149,-223,39],[147,-216,44]], 1.0, 6);
+    });
+    add('wifi_stick', 'dark_plastic', m => {
+      m.addCylinderY(130, -228, -221, 24, 12.2, 13.0, 16);
+      m.addRoundedExtrusionZ(130, -264, 13, 35, 38, 72, 7, 2, 2, 6);
+    });
+    add('wifi_qr', 'wifi_qr_tex', m => m.addTexturedFrontQuad(130, -264, 35.4, 24, 30));
+    add('wifi_led', 'led_green', m => m.addCylinderZ(130, -287, 34.8, 35.8, 2.3, 10));
+
+    // 14. EPS (x=162, z=49) — Exceedconn ribbed cylinder + D-slotted cap
+    add('eps_base', 'dark_plastic', m => {
+      m.addCylinderY(162, -216, -209, 49, 18.5, 18.8, 6);
+      m.addCylinderY(162, -237, -216, 49, 16.5, 16.8, 24);
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        m.addBox(162 + Math.cos(a)*16.5, -227, 49 + Math.sin(a)*16.5, 1.8, 13, 1.8);
+      }
+    });
+    add('eps_cap', 'dark_plastic', m => {
+      m.addRingY(162, -240.2, -237.0, 49, 13.2, 16.6, 24);
+      m.addBox(162, -238.6, 49, 30.8, 3.0, 9.2);
+      m.addTube([[154,-232,37],[149,-224,39]], 1.0, 6);
+    });
+    add('eps_cap_inner', 'recess_black', m => m.addCylinderY(162, -237.6, -236.9, 49, 13.3, 13.3, 20));
+    add('eps_open', 'recess_black', m => m.addCylinderY(162, -237.4, -236.2, 49, 13.0, 13.0, 18));
+    add('eps_pins', 'brass', m => {
+      for (const [ox, oz] of [[-5, 3], [5, 3], [0, -5]]) m.addCylinderY(162+ox, -235.5, -226, 49+oz, 1.7, 1.7, 8);
+    });
+
+    // 15. GRID (x=192, z=23) — BLACK hex nut + PURPLE/VIOLET cap (#504a96)
+    add('grid_base', 'dark_plastic', m => {
+      m.addCylinderY(192, -216, -209, 23, 18.5, 18.8, 6);
+      m.addCylinderY(192, -219.5, -216, 23, 15.8, 16.0, 22);
+    });
+    add('grid_cap_violet', 'grid_violet', m => {
+      m.addCylinderY(192, -240.0, -219.0, 23, 15.0, 15.0, 24);
+      for (const ry of [-224, -229, -234]) m.addCylinderY(192, ry - 0.8, ry + 0.8, 23, 15.6, 15.6, 24);
+      m.addCylinderY(192, -242.5, -240.0, 23, 16.2, 16.0, 24);
+      m.addCylinderY(192, -243.0, -242.5, 23, 1.8, 1.8, 10);
+    });
+    add('grid_cap_slot', 'recess_black', m => m.addBox(192, -241.6, 33, 6.2, 2.2, 4.2));
+    add('grid_open', 'recess_black', m => m.addCylinderY(192, -220.2, -218.5, 23, 13.0, 13.0, 18));
+    add('grid_pins', 'brass', m => {
+      for (const [ox, oz] of [[-5, 3], [5, 3], [0, -5]]) m.addCylinderY(192+ox, -225, -215, 23+oz, 1.9, 1.9, 8);
+    });
+
+    return meshes;
+  }
+
+  // =========================================================================
+  // 6. WEBGL RENDERER (WITH BOTTOM FILL LIGHT & MIPMAPPED TEXTURES)
+  // =========================================================================
+  const canvas = document.getElementById('gl-canvas');
+  const wrap = document.getElementById('viewport-wrap');
+  const dimSvg = document.getElementById('dim-svg');
+  const pinLayer = document.getElementById('pin-layer');
+  let gl = null, ctx2d = null, useFallback2D = false;
+  let progM = null, progL = null, textures = {}, gpu = {}, gridBuf = null;
+  const sceneMeshes = buildInverterScene();
+
+  const state = {
+    yaw: CAM_PRESETS.bottom_full.yaw, pitch: CAM_PRESETS.bottom_full.pitch,
+    dist: CAM_PRESETS.bottom_full.dist, pan: CAM_PRESETS.bottom_full.pan.slice(),
+    tYaw: CAM_PRESETS.bottom_full.yaw, tPitch: CAM_PRESETS.bottom_full.pitch,
+    tDist: CAM_PRESETS.bottom_full.dist, tPan: CAM_PRESETS.bottom_full.pan.slice(),
+    capsOn: true, dcOn: false, showBracket: false, bottomLight: true,
+    showPins: true, showDims: false, selectedId: null, dragMode: 'orbit',
+    dirty: true, preset: 'bottom_full',
+  };
+
+  function getBgRgb() {
+    const isLight = document.documentElement.classList.contains('light');
+    return isLight ? [0.92, 0.94, 0.96] : [0.08, 0.10, 0.13];
+  }
+
+  try {
+    gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true })
+      || canvas.getContext('experimental-webgl', { antialias: true, alpha: false });
+    if (!gl) throw new Error('WebGL unavailable');
+
+    const VS_MESH = `
+      attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv;
+      uniform mat4 uMvp; uniform mat4 uModel;
+      varying vec3 vNrm; varying vec3 vWorldPos; varying vec2 vUv;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNrm = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNrm;
+        vUv = aUv;
+        gl_Position = uMvp * vec4(aPos, 1.0);
+      }`;
+    const FS_MESH = `
+      precision mediump float;
+      varying vec3 vNrm; varying vec3 vWorldPos; varying vec2 vUv;
+      uniform vec4 uColor; uniform float uMetallic; uniform float uRoughness; uniform float uEmissive;
+      uniform vec3 uEye; uniform sampler2D uTex; uniform float uUseTex; uniform float uBottomLight;
+      void main() {
+        vec3 N = normalize(vNrm);
+        if (!gl_FrontFacing) N = -N;
+        vec3 V = normalize(uEye - vWorldPos);
+        vec3 base = uUseTex > 0.5 ? texture2D(uTex, vUv).rgb : uColor.rgb;
+        float amb = 0.24;
+        vec3 l1 = normalize(vec3(0.45, 0.55, 0.72));
+        vec3 l2 = normalize(vec3(-0.65, 0.25, -0.55));
+        vec3 l3 = normalize(vec3(0.18, -0.92, 0.34));
+        vec3 l4 = normalize(vec3(-0.40, -0.80, -0.45));
+        float d1 = max(dot(N, l1), 0.0) * 0.58;
+        float d2 = max(dot(N, l2), 0.0) * 0.24;
+        float d3 = max(dot(N, l3), 0.0) * (0.22 + 0.44 * uBottomLight);
+        float d4 = max(dot(N, l4), 0.0) * (0.08 + 0.16 * uBottomLight);
+        float shin = mix(64.0, 12.0, uRoughness);
+        float s1 = pow(max(dot(N, normalize(l1 + V)), 0.0), shin) * (0.20 + 0.48 * uMetallic);
+        float s3 = pow(max(dot(N, normalize(l3 + V)), 0.0), shin * 0.85) * (0.14 + 0.42 * uMetallic) * (0.35 + 0.65 * uBottomLight);
+        float s4 = pow(max(dot(N, normalize(l4 + V)), 0.0), shin * 0.9) * 0.12 * uBottomLight;
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.18;
+        vec3 col = base * (amb + d1 + d2 + d3 + d4) + vec3(1.0) * (s1 + s3 + s4) + vec3(0.72, 0.80, 0.92) * rim + base * uEmissive;
+        col = col / (1.0 + col * 0.14);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), uColor.a);
+      }`;
+    const VS_LINE = `attribute vec3 aPos; uniform mat4 uMvp; void main() { gl_Position = uMvp * vec4(aPos, 1.0); }`;
+    const FS_LINE = `precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = uColor; }`;
+
+    const mkSh = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+    const mkPg = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, mkSh(gl.VERTEX_SHADER,v)); gl.attachShader(p, mkSh(gl.FRAGMENT_SHADER,f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+    progM = mkPg(VS_MESH, FS_MESH);
+    progL = mkPg(VS_LINE, FS_LINE);
+
+    const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    const uploadTex = (el, mip = false) => {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+      if (mip) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      } else {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    };
+
+    textures = {
+      weg: uploadTex(makeWegLogoCanvas(), false),
+      hmi: uploadTex(makeHmiCanvas(), false),
+      bottom: uploadTex(makeBottomSilkCanvas(), true),
+      side_right: uploadTex(makeRightLabelCanvas(), false),
+      side_left: uploadTex(makeLeftLabelCanvas(), false),
+      wifiqr: uploadTex(makeWifiQrCanvas(), false),
+    };
+
+    for (const [id, m] of Object.entries(sceneMeshes)) {
+      const mk = (t, a) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, a, gl.STATIC_DRAW); return b; };
+      gpu[id] = {
+        mesh: m,
+        pos: mk(gl.ARRAY_BUFFER, new Float32Array(m.pos)),
+        nrm: mk(gl.ARRAY_BUFFER, new Float32Array(m.nrm)),
+        uv:  mk(gl.ARRAY_BUFFER, new Float32Array(m.uv)),
+        idx: mk(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx)),
+        count: m.idx.length,
+      };
+    }
+
+    const gv = [];
+    for (let i = -600; i <= 600; i += 100) gv.push(i, -340, -600, i, -340, 600, -600, -340, i, 600, -340, i);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gv), gl.STATIC_DRAW);
+    gridBuf = { b, count: gv.length / 3 };
+  } catch (e) {
+    gl = null; useFallback2D = true; ctx2d = canvas.getContext('2d');
+  }
+
+  // =========================================================================
+  // 7. DRAW LOOP, PINS & DIMENSIONS
+  // =========================================================================
+  function getDrawList() {
+    const list = [];
+    const push = (id, model = M4.identity()) => list.push({ id, model });
+    ['inv_body','inv_front','inv_screws','inv_logo','inv_hmi_bezel','inv_hmi_face','inv_handles',
+     'inv_label_right','inv_label_left','inv_gnd_pe','inv_heatsink','inv_inductor','inv_rear_screws',
+     'bot_plate','bot_silk','dc_base','dc_screw','mc4_orings','mc4_pv_body','mc4_bat_indigo','mc4_bat_lower',
+     'meter_housing','bms_base','ant_base','ant_nut','comm_plate','comm_screws','comm_valve','comm_glands',
+     'lan_base','wifi_base','eps_base','grid_base'].forEach(id => push(id));
+
+    const dcAng = state.dcOn ? Math.PI / 2 : 0;
+    const dcM = M4.pivotRot(-174, -225, 34, 'y', dcAng);
+    push('dc_handle', dcM);
+    if (state.showBracket) push('bracket');
+
+    if (state.capsOn) {
+      push('mc4_caps');
+      push('meter_cap');
+      push('bms_cap');
+      push('ant_cap');
+      push('lan_cap');
+      push('wifi_cap');
+      push('eps_cap');
+      push('eps_cap_inner');
+      push('grid_cap_violet');
+      push('grid_cap_slot');
+    } else {
+      push('mc4_pins_open');
+      // Pivot METER flip-cap open around rear hinge
+      push('meter_cap', M4.pivotRot(-26, -231, 47, 'x', -1.65));
+      push('meter_open');
+      push('meter_pins');
+      push('bms_open');
+      push('ant_open');
+      push('lan_open');
+      push('wifi_stick');
+      push('wifi_qr');
+      push('wifi_led');
+      push('eps_open');
+      push('eps_pins');
+      push('grid_open');
+      push('grid_pins');
+    }
+    return list;
+  }
+
+  // Create Pin DOM elements once
+  const pinEls = PORTS.map(p => {
+    const el = document.createElement('button');
+    el.className = 'pin-btn w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center border shadow cursor-pointer pointer-events-auto';
+    el.style.background = p.group === 'CC' ? '#0f172a' : (p.group === 'Com.' ? '#1e3a5f' : (p.group === 'Terra' ? '#4d7c0f' : '#4c1d95'));
+    el.style.color = '#f8fafc';
+    el.style.borderColor = '#e2e8f0';
+    el.textContent = String(p.id);
+    el.title = `${p.id}. ${p.label} — ${p.spec}`;
+    el.addEventListener('click', e => { e.stopPropagation(); selectPort(p.id); });
+    pinLayer.appendChild(el);
+    return { p, el };
+  });
+
+  function renderFrame() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = wrap.clientWidth || 800, h = wrap.clientHeight || 600;
+    if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+      canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+    }
+
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+    const eye = [state.pan[0] + state.dist * Math.sin(state.yaw) * cp,
+                 state.pan[1] + state.dist * sp,
+                 state.pan[2] + state.dist * Math.cos(state.yaw) * cp];
+    const proj = M4.perspective(38 * Math.PI / 180, w / h, 4.0, 6000.0);
+    const view = M4.lookAt(eye, state.pan, [0, 1, 0]);
+    const vp = M4.multiply(proj, view);
+    const list = getDrawList();
+
+    if (gl) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      const bg = getBgRgb();
+      gl.clearColor(bg[0], bg[1], bg[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+
+      // Floor reference grid (hidden when inspecting bottom panel from below)
+      if (eye[1] > -100) {
+        gl.useProgram(progL);
+        const aL = gl.getAttribLocation(progL, 'aPos');
+        gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.b);
+        gl.enableVertexAttribArray(aL);
+        gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progL, 'uMvp'), false, vp);
+        gl.uniform4f(gl.getUniformLocation(progL, 'uColor'), 0.45, 0.52, 0.62, 0.22);
+        gl.drawArrays(gl.LINES, 0, gridBuf.count);
+      }
+
+      // Meshes
+      gl.useProgram(progM);
+      const aPos = gl.getAttribLocation(progM, 'aPos');
+      const aNrm = gl.getAttribLocation(progM, 'aNrm');
+      const aUv  = gl.getAttribLocation(progM, 'aUv');
+      const uMvp = gl.getUniformLocation(progM, 'uMvp');
+      const uModel = gl.getUniformLocation(progM, 'uModel');
+      const uCol = gl.getUniformLocation(progM, 'uColor');
+      const uMet = gl.getUniformLocation(progM, 'uMetallic');
+      const uRgh = gl.getUniformLocation(progM, 'uRoughness');
+      const uEmi = gl.getUniformLocation(progM, 'uEmissive');
+      const uEye = gl.getUniformLocation(progM, 'uEye');
+      const uUseTex = gl.getUniformLocation(progM, 'uUseTex');
+      const uTex = gl.getUniformLocation(progM, 'uTex');
+      const uBot = gl.getUniformLocation(progM, 'uBottomLight');
+
+      const autoBot = eye[1] < -80 ? 1.0 : 0.25;
+      gl.uniform3f(uEye, eye[0], eye[1], eye[2]);
+      gl.uniform1f(uBot, state.bottomLight ? autoBot : 0.0);
+
+      for (const item of list) {
+        const g = gpu[item.id]; if (!g) continue;
+        const mat = MATERIALS[g.mesh.mat];
+        const mvp = M4.multiply(vp, item.model);
+        gl.uniformMatrix4fv(uMvp, false, mvp);
+        gl.uniformMatrix4fv(uModel, false, item.model);
+        gl.uniform4fv(uCol, mat.rgba);
+        gl.uniform1f(uMet, mat.metallic || 0);
+        gl.uniform1f(uRgh, mat.roughness || 0.45);
+        gl.uniform1f(uEmi, mat.emissive || 0);
+        if (mat.tex && textures[mat.tex]) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, textures[mat.tex]);
+          gl.uniform1i(uTex, 0);
+          gl.uniform1f(uUseTex, 1.0);
+        } else {
+          gl.uniform1f(uUseTex, 0.0);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.pos); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.nrm); gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.uv);  gl.enableVertexAttribArray(aUv);  gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idx);
+        gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
+      }
+    } else if (ctx2d) {
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.fillStyle = document.documentElement.classList.contains('light') ? '#eef2f6' : '#141921';
+      ctx2d.fillRect(0, 0, w, h);
+      const tris = [];
+      for (const item of list) {
+        const m = sceneMeshes[item.id]; const mat = MATERIALS[m.mat];
+        const mvp = M4.multiply(vp, item.model);
+        for (let i = 0; i < m.idx.length; i += 3) {
+          const i0=m.idx[i]*3, i1=m.idx[i+1]*3, i2=m.idx[i+2]*3;
+          const p0=M4.project(mvp,[m.pos[i0],m.pos[i0+1],m.pos[i0+2]],w,h);
+          const p1=M4.project(mvp,[m.pos[i1],m.pos[i1+1],m.pos[i1+2]],w,h);
+          const p2=M4.project(mvp,[m.pos[i2],m.pos[i2+1],m.pos[i2+2]],w,h);
+          if (!p0 || !p1 || !p2) continue;
+          const depth = (p0.w + p1.w + p2.w) / 3;
+          const shade = Math.max(0.35, Math.min(1.0, 0.55 + Math.abs(m.nrm[i0+1])*0.45));
+          const c = mat.rgba;
+          tris.push({ p0, p1, p2, depth, fill: `rgb(${Math.round(c[0]*255*shade)},${Math.round(c[1]*255*shade)},${Math.round(c[2]*255*shade)})` });
+        }
+      }
+      tris.sort((a, b) => b.depth - a.depth);
+      for (const t of tris) {
+        ctx2d.fillStyle = t.fill; ctx2d.beginPath(); ctx2d.moveTo(t.p0.x, t.p0.y); ctx2d.lineTo(t.p1.x, t.p1.y); ctx2d.lineTo(t.p2.x, t.p2.y); ctx2d.closePath(); ctx2d.fill();
+      }
+    }
+
+    // Update floating numbered pins
+    const showPins = state.showPins;
+    for (const { p, el } of pinEls) {
+      if (!showPins) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
+      const s = M4.project(vp, p.pos, w, h);
+      const isPe = p.id === 16;
+      const visible = s && s.w > 10 && s.x >= -10 && s.x <= w + 10 && s.y >= -10 && s.y <= h + 10 && (isPe ? eye[0] > 160 : eye[1] < -110);
+      if (visible) {
+        el.style.left = `${s.x}px`; el.style.top = `${s.y}px`;
+        el.style.opacity = state.selectedId === null || state.selectedId === p.id ? '0.96' : '0.45';
+        el.style.pointerEvents = 'auto';
+        el.classList.toggle('active', state.selectedId === p.id);
+      } else {
+        el.style.opacity = '0'; el.style.pointerEvents = 'none';
+      }
+    }
+
+    // Update SVG dimensions when toggled
+    if (state.showDims) {
+      const drawDim = (a, b, lbl) => {
+        const pa = M4.project(vp, a, w, h), pb = M4.project(vp, b, w, h);
+        if (!pa || !pb) return '';
+        const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+        return `<line x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+               `<circle cx="${pa.x}" cy="${pa.y}" r="3" fill="#38bdf8"/><circle cx="${pb.x}" cy="${pb.y}" r="3" fill="#38bdf8"/>` +
+               `<rect x="${mx-34}" y="${my-10}" width="68" height="20" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>` +
+               `<text x="${mx}" y="${my+4}" text-anchor="middle" font-size="12" font-family="monospace" fill="#f8fafc">${lbl}</text>`;
+      };
+      dimSvg.innerHTML =
+        drawDim([-217, -210, 95], [217, -210, 95], '434 mm') +
+        drawDim([-213, -210, -8], [-213, -210, 72], '80 mm') +
+        drawDim([228, -209, 0], [228, 209, 0], '418 mm') +
+        drawDim([-228, 0, -92.5], [-228, 0, 92.5], '185 mm');
+    } else if (dimSvg.innerHTML) {
+      dimSvg.innerHTML = '';
+    }
+
+    // Update zoom slider readout (760 mm = 100%, 105 mm = 600%)
+    const pct = Math.round(Math.max(100, Math.min(600, 100 + (760 - state.dist) / (760 - 105) * 500)));
+    document.getElementById('zoom-slider').value = String(pct);
+    document.getElementById('zoom-readout').textContent = `${pct}%`;
+  }
+
+  function animate() {
+    const dy = state.tYaw - state.yaw, dp = state.tPitch - state.pitch, dd = state.tDist - state.dist;
+    const dx = state.tPan[0] - state.pan[0], dpy = state.tPan[1] - state.pan[1], dz = state.tPan[2] - state.pan[2];
+    const moving = Math.abs(dy)+Math.abs(dp)+Math.abs(dd)+Math.abs(dx)+Math.abs(dpy)+Math.abs(dz) > 0.05;
+    if (moving) {
+      state.yaw += dy * 0.2; state.pitch += dp * 0.2; state.dist += dd * 0.2;
+      state.pan[0] += dx * 0.2; state.pan[1] += dpy * 0.2; state.pan[2] += dz * 0.2;
+      state.dirty = true;
+    }
+    if (state.dirty) { state.dirty = false; renderFrame(); }
+    requestAnimationFrame(animate);
+  }
+
+  // =========================================================================
+  // 8. UI CONTROLS, PORT INSPECTOR & MACRO TOUCH/MOUSE INTERACTION
+  // =========================================================================
+  function snapCam(c) {
+    state.yaw = state.tYaw = c.yaw;
+    state.pitch = state.tPitch = c.pitch;
+    state.dist = state.tDist = c.dist;
+    state.pan = c.pan.slice(); state.tPan = c.pan.slice();
+    state.dirty = true;
+  }
+
+  function setCamPreset(name, instant = false) {
+    const c = CAM_PRESETS[name]; if (!c) return;
+    state.preset = name;
+    document.querySelectorAll('.cam-btn').forEach(b => {
+      const on = b.dataset.cam === name;
+      b.className = on
+        ? 'cam-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer shrink-0'
+        : 'cam-btn px-2 py-1 rounded hover:bg-[var(--secondary)] cursor-pointer shrink-0';
+    });
+    const asp = (wrap.clientWidth || 800) / Math.max(1, wrap.clientHeight || 600);
+    const isOv = ['bottom_full','overview','front','rear','side'].includes(name);
+    const adjDist = (isOv && asp < 1.35) ? c.dist * Math.min(1.85, 1.35 / asp) : c.dist;
+    const target = { yaw: c.yaw, pitch: c.pitch, dist: adjDist, pan: c.pan };
+    if (instant) { snapCam(target); renderFrame(); }
+    else { state.tYaw = target.yaw; state.tPitch = target.pitch; state.tDist = target.dist; state.tPan = target.pan.slice(); state.dirty = true; }
+  }
+
+  function selectPort(id, instant = false) {
+    const p = PORTS.find(x => x.id === id);
+    if (!p) {
+      state.selectedId = null;
+      document.getElementById('selected-banner').classList.add('hidden');
+      document.querySelectorAll('.port-row').forEach(r => r.classList.remove('border-[var(--primary)]', 'bg-[var(--secondary)]'));
+      state.dirty = true; return;
+    }
+    state.selectedId = p.id;
+    document.getElementById('sel-title').textContent = `${p.id}. ${p.label}`;
+    document.getElementById('sel-desc').textContent = p.detail;
+    document.getElementById('sel-meta').textContent = p.spec;
+    document.getElementById('selected-banner').classList.remove('hidden');
+    document.querySelectorAll('.port-row').forEach(r => {
+      const on = Number(r.dataset.id) === p.id;
+      r.classList.toggle('border-[var(--primary)]', on);
+      r.classList.toggle('bg-[var(--secondary)]', on);
+    });
+    if (instant) { snapCam(p.cam); renderFrame(); }
+    else { state.tYaw = p.cam.yaw; state.tPitch = p.cam.pitch; state.tDist = p.cam.dist; state.tPan = p.cam.pan.slice(); state.dirty = true; }
+  }
+
+  // Populate sidebar port list
+  const portList = document.getElementById('port-list');
+  PORTS.forEach(p => {
+    const row = document.createElement('button');
+    row.dataset.id = String(p.id);
+    row.className = 'port-row w-full text-left px-2.5 py-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition flex items-start gap-2 cursor-pointer';
+    row.innerHTML = `<span class="w-5 h-5 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0 mt-0.5" style="background:${p.group==='CC'?'#0f172a':(p.group==='Com.'?'#1e3a5f':(p.group==='Terra'?'#4d7c0f':'#4c1d95'))}">${p.id}</span>` +
+                    `<div class="min-w-0 flex-1"><div class="font-semibold text-[var(--foreground)] truncate">${p.label}</div><div class="text-xs text-[var(--muted-foreground)] truncate">${p.spec}</div></div>`;
+    row.addEventListener('click', () => selectPort(p.id));
+    portList.appendChild(row);
+  });
+
+  // Buttons & checkboxes
+  document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCamPreset(b.dataset.cam)));
+  document.getElementById('sel-close').addEventListener('click', () => selectPort(null));
+  document.getElementById('chk-caps').addEventListener('change', e => { state.capsOn = e.target.checked; state.dirty = true; });
+  document.getElementById('chk-dc').addEventListener('change', e => { state.dcOn = e.target.checked; state.dirty = true; });
+  document.getElementById('chk-bracket').addEventListener('change', e => { state.showBracket = e.target.checked; state.dirty = true; });
+  document.getElementById('chk-light').addEventListener('change', e => { state.bottomLight = e.target.checked; state.dirty = true; });
+  document.getElementById('chk-pins').addEventListener('change', e => { state.showPins = e.target.checked; state.dirty = true; });
+  document.getElementById('chk-dims').addEventListener('change', e => { state.showDims = e.target.checked; state.dirty = true; });
+
+  // Sidebar tabs + mobile drawer
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+    const t = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      const on = b.dataset.tab === t;
+      b.classList.toggle('border-[var(--primary)]', on);
+      b.classList.toggle('text-[var(--foreground)]', on);
+      b.classList.toggle('border-transparent', !on);
+      b.classList.toggle('text-[var(--muted-foreground)]', !on);
+    });
+    ['ports', 'rev', 'specs'].forEach(k => document.getElementById(`panel-${k}`).classList.toggle('hidden', k !== t));
+  }));
+  document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('hidden');
+    document.getElementById('sidebar').classList.toggle('flex');
+  });
+
+  // Drag mode buttons & zoom controls
+  const setDragMode = m => {
+    state.dragMode = m;
+    document.getElementById('btn-mode-orbit').className = m === 'orbit' ? 'px-2 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer' : 'px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+    document.getElementById('btn-mode-pan').className = m === 'pan' ? 'px-2 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer' : 'px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+  };
+  document.getElementById('btn-mode-orbit').addEventListener('click', () => setDragMode('orbit'));
+  document.getElementById('btn-mode-pan').addEventListener('click', () => setDragMode('pan'));
+  document.getElementById('btn-zoom-in').addEventListener('click', () => { state.tDist = Math.max(105, state.tDist * 0.78); state.dirty = true; });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => { state.tDist = Math.min(1650, state.tDist * 1.28); state.dirty = true; });
+  document.getElementById('btn-zoom-reset').addEventListener('click', () => setCamPreset('bottom_full'));
+  document.getElementById('zoom-slider').addEventListener('input', e => {
+    const pct = Number(e.target.value);
+    state.tDist = Math.max(105, Math.min(1650, 760 - (pct - 100) / 500 * (760 - 105)));
+    state.dirty = true;
+  });
+
+  // Pointer orbit / pan / pinch zoom
+  const pointers = new Map();
+  let lastPinch = 0, lx = 0, ly = 0, panBtn = false;
+  const panBy = (dx, dy) => {
+    const sc = state.tDist * 0.0014;
+    const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+    const ux = -Math.sin(state.yaw)*sp, uy = cp, uz = -Math.cos(state.yaw)*sp;
+    state.tPan[0] -= (rx*dx - ux*dy) * sc;
+    state.tPan[1] -= (-uy*dy) * sc;
+    state.tPan[2] -= (rz*dx - uz*dy) * sc;
+    state.tPan[0] = Math.max(-260, Math.min(260, state.tPan[0]));
+    state.tPan[1] = Math.max(-260, Math.min(260, state.tPan[1]));
+    state.tPan[2] = Math.max(-120, Math.min(120, state.tPan[2]));
+  };
+  wrap.addEventListener('contextmenu', e => e.preventDefault());
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.target.closest('input') || e.target.closest('#selected-banner')) return;
+    wrap.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lx = e.clientX; ly = e.clientY;
+    panBtn = e.button === 2 || e.shiftKey || state.dragMode === 'pan';
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastPinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinch > 5) state.tDist = Math.max(105, Math.min(1650, state.tDist * (lastPinch / d)));
+      lastPinch = d; state.dirty = true; return;
+    }
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (panBtn) panBy(dx, dy);
+    else { state.tYaw -= dx * 0.008; state.tPitch = Math.max(-1.53, Math.min(1.53, state.tPitch - dy * 0.008)); }
+    state.dirty = true;
+  });
+  const endPtr = e => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+  wrap.addEventListener('pointerup', endPtr);
+  wrap.addEventListener('pointercancel', endPtr);
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.tDist = Math.max(105, Math.min(1650, state.tDist * (e.deltaY > 0 ? 1.12 : 0.88)));
+    state.dirty = true;
+  }, { passive: false });
+  wrap.addEventListener('dblclick', e => { if (!e.target.closest('button')) setCamPreset('bottom_full'); });
+  window.addEventListener('resize', () => { state.dirty = true; });
+  window.addEventListener('themechange', () => { state.dirty = true; });
+
+  // =========================================================================
+  // 9. CLIENT-SIDE .STL & .GLB BINARY EXPORTERS
+  // =========================================================================
+  function downloadBlob(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  document.getElementById('btn-export-stl').addEventListener('click', () => {
+    const list = getDrawList();
+    let totalTris = 0;
+    list.forEach(item => { totalTris += sceneMeshes[item.id].idx.length / 3; });
+    const buf = new ArrayBuffer(84 + totalTris * 50), dv = new DataView(buf);
+    dv.setUint32(80, totalTris, true);
+    let off = 84;
+    for (const item of list) {
+      const m = sceneMeshes[item.id], M = item.model;
+      const xf = (x, y, z) => [M[0]*x+M[4]*y+M[8]*z+M[12], M[1]*x+M[5]*y+M[9]*z+M[13], M[2]*x+M[6]*y+M[10]*z+M[14]];
+      for (let i = 0; i < m.idx.length; i += 3) {
+        const a=m.idx[i]*3, b=m.idx[i+1]*3, c=m.idx[i+2]*3;
+        const p0=xf(m.pos[a],m.pos[a+1],m.pos[a+2]), p1=xf(m.pos[b],m.pos[b+1],m.pos[b+2]), p2=xf(m.pos[c],m.pos[c+1],m.pos[c+2]);
+        dv.setFloat32(off,0,true); dv.setFloat32(off+4,0,true); dv.setFloat32(off+8,0,true); off+=12;
+        for (const p of [p0,p1,p2]) { dv.setFloat32(off,p[0],true); dv.setFloat32(off+4,p[1],true); dv.setFloat32(off+8,p[2],true); off+=12; }
+        dv.setUint16(off,0,true); off+=2;
+      }
+    }
+    downloadBlob(new Blob([buf], { type: 'application/octet-stream' }), 'WEG_SIW200H_M050_Revisado.stl');
+  });
+
+  document.getElementById('btn-export-glb').addEventListener('click', () => {
+    const list = getDrawList();
+    const matKeys = [...new Set(list.map(it => sceneMeshes[it.id].mat))];
+    const gltfMats = matKeys.map(k => ({
+      name: k, pbrMetallicRoughness: { baseColorFactor: MATERIALS[k].rgba, metallicFactor: MATERIALS[k].metallic, roughnessFactor: MATERIALS[k].roughness }
+    }));
+    const chunks = [], views = [], accs = [], meshesG = [], nodes = [];
+    let byteOff = 0;
+    const pushBuf = (arr, target) => {
+      const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+      const pad = (4 - (b.byteLength % 4)) % 4;
+      chunks.push(b); if (pad) chunks.push(new Uint8Array(pad));
+      const id = views.length;
+      views.push({ buffer: 0, byteOffset: byteOff, byteLength: b.byteLength, target });
+      byteOff += b.byteLength + pad;
+      return id;
+    };
+    for (const item of list) {
+      const m = sceneMeshes[item.id];
+      const vArr = new Float32Array(m.pos), nArr = new Float32Array(m.nrm), iArr = new Uint16Array(m.idx);
+      const mn = [Infinity,Infinity,Infinity], mx = [-Infinity,-Infinity,-Infinity];
+      for (let i = 0; i < vArr.length; i += 3) for (let k = 0; k < 3; k++) { mn[k]=Math.min(mn[k],vArr[i+k]); mx[k]=Math.max(mx[k],vArr[i+k]); }
+      const pv = pushBuf(vArr, 34962), nv = pushBuf(nArr, 34962), iv = pushBuf(iArr, 34963);
+      const pa = accs.length; accs.push({ bufferView: pv, componentType: 5126, count: vArr.length/3, type: 'VEC3', min: mn, max: mx });
+      const na = accs.length; accs.push({ bufferView: nv, componentType: 5126, count: nArr.length/3, type: 'VEC3' });
+      const ia = accs.length; accs.push({ bufferView: iv, componentType: 5123, count: iArr.length, type: 'SCALAR' });
+      meshesG.push({ name: m.name, primitives: [{ attributes: { POSITION: pa, NORMAL: na }, indices: ia, material: matKeys.indexOf(m.mat) }] });
+      nodes.push({ name: m.name, mesh: meshesG.length - 1 });
+    }
+    const json = JSON.stringify({
+      asset: { version: '2.0', generator: 'WEG SIW200H M050 Macro Viewer' },
+      scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes: meshesG, materials: gltfMats,
+      buffers: [{ byteLength: byteOff }], bufferViews: views, accessors: accs,
+    });
+    const jBytes = new TextEncoder().encode(json);
+    const jPad = (4 - (jBytes.length % 4)) % 4;
+    const total = 12 + 8 + jBytes.length + jPad + 8 + byteOff;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jBytes.length + jPad, true); dv.setUint32(16, 0x4E4F534A, true);
+    out.set(jBytes, 20); for (let i = 0; i < jPad; i++) out[20+jBytes.length+i] = 0x20;
+    const bo = 20 + jBytes.length + jPad;
+    dv.setUint32(bo, byteOff, true); dv.setUint32(bo + 4, 0x004E4942, true);
+    let p = bo + 8; for (const c of chunks) { out.set(c, p); p += c.byteLength; }
+    downloadBlob(new Blob([out], { type: 'model/gltf-binary' }), 'WEG_SIW200H_M050_Revisado.glb');
+  });
+
+  // Expose QA hook
+  window.__invViewer = {
+    setCamPreset: (k, instant = true) => setCamPreset(k, instant),
+    selectPort: (id, instant = true) => selectPort(id, instant),
+    setCaps: v => { state.capsOn = !!v; document.getElementById('chk-caps').checked = !!v; renderFrame(); },
+    setDcSwitch: v => { state.dcOn = !!v; document.getElementById('chk-dc').checked = !!v; renderFrame(); },
+    setPins: v => { state.showPins = !!v; document.getElementById('chk-pins').checked = !!v; renderFrame(); },
+    getState: () => ({ mode: gl ? 'webgl' : '2d', dist: state.dist, yaw: state.yaw, pitch: state.pitch, pan: state.pan, capsOn: state.capsOn, dcOn: state.dcOn, selectedId: state.selectedId, preset: state.preset }),
+  };
+
+  renderFrame();
+  animate();
+})();
+</script>
+</body>
+</html>
