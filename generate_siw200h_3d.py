@@ -245,7 +245,11 @@ def get_materials() -> Dict[str, Material]:
         "heatsink_aluminum": Material("heatsink_aluminum", (0.275, 0.305, 0.335, 1.0), metallic=0.72, roughness=0.42),
         "inductor_cast": Material("inductor_cast", (0.34, 0.37, 0.40, 1.0), metallic=0.62, roughness=0.46),
         "plate_slate": Material("plate_slate", (0.263, 0.294, 0.325, 1.0), metallic=0.30, roughness=0.42),
-        "battery_gray_shell": Material("battery_gray_shell", (0.42, 0.44, 0.48, 1.0), metallic=0.35, roughness=0.44),
+        "battery_gray_shell": Material("battery_gray_shell", (0.925, 0.930, 0.936, 1.0), metallic=0.04, roughness=0.46),
+        "bat_bracket_blk": Material("bat_bracket_blk", (0.10, 0.11, 0.125, 1.0), metallic=0.42, roughness=0.52),
+        "devalan_navy": Material("devalan_navy", (0.125, 0.145, 0.365, 1.0), metallic=0.08, roughness=0.40),
+        "devalan_blue": Material("devalan_blue", (0.09, 0.36, 0.76, 1.0), metallic=0.06, roughness=0.38),
+        "devalan_cap": Material("devalan_cap", (0.055, 0.41, 0.86, 1.0), metallic=0.05, roughness=0.36),
         "hmi_bezel": Material("hmi_bezel", (0.075, 0.080, 0.090, 1.0), metallic=0.05, roughness=0.24),
         "lcd_yellowgreen": Material("lcd_yellowgreen", (0.46, 0.58, 0.10, 1.0), metallic=0.08, roughness=0.22),
         "weg_blue": Material("weg_blue", (0.00, 0.34, 0.62, 1.0), metallic=0.05, roughness=0.35),
@@ -462,6 +466,98 @@ def build_inverter_parts() -> List[MeshPart]:
     return parts
 
 
+def build_battery_sbw_cb050_parts(bx: float, by: float, bz: float) -> List[MeshPart]:
+    """Photo-accurate WEG SBW CB050 W00 5.18 kWh HV Battery (470 x 680 x 175 mm, IMG_9350–IMG_9363)."""
+    parts: List[MeshPart] = []
+    bw, bh, bd = 470.0, 680.0, 175.0
+    rx, lx = bx + bw / 2.0, bx - bw / 2.0
+    pd = 28.0
+    rx_in, lx_in = rx - pd, lx + pd
+    py0, py1 = by + 168.0, by + 286.0
+    pz0, pz1 = bz - 64.0, bz + 64.0
+
+    # All-white powder-coated carved enclosure (no black boxes covering recessed side pockets)
+    p_shell = MeshPart("22_Battery_SBW_CB050_White_Shell", "battery_gray_shell")
+    add_box(p_shell, bx, (by - bh / 2.0 + py0) / 2.0, bz, bw, py0 - (by - bh / 2.0), bd)
+    add_box(p_shell, bx, (py1 + by + bh / 2.0) / 2.0, bz, bw, (by + bh / 2.0) - py1, bd)
+    add_box(p_shell, bx, (py0 + py1) / 2.0, bz, bw - 2.0 * pd, py1 - py0, bd)
+    for sx in (rx - pd / 2.0, lx + pd / 2.0):
+        add_box(p_shell, sx, (py0 + py1) / 2.0, (pz1 + bz + bd / 2.0) / 2.0, pd, py1 - py0, (bz + bd / 2.0) - pz1)
+        add_box(p_shell, sx, (py0 + py1) / 2.0, (bz - bd / 2.0 + pz0) / 2.0, pd, py1 - py0, pz0 - (bz - bd / 2.0))
+    add_rounded_extrusion_z(p_shell, bx, by, bz + bd / 2.0 - 4.0, bz + bd / 2.0 + 1.5, bw - 2.0, bh - 2.0, 12.0, bevel_front=2.2, segs=8)
+    parts.append(p_shell)
+
+    # Black rear wall-mount hook brackets & rubber feet
+    p_brk = MeshPart("23_Battery_Rear_Wall_Brackets", "bat_bracket_blk")
+    for side in (-1.0, 1.0):
+        kx = bx + side * (bw / 2.0 - 4.0)
+        add_box(p_brk, kx, by + 40.0, bz - bd / 2.0 - 14.0, 12.0, 290.0, 26.0)
+        for dy in (100.0, 25.0, -55.0):
+            add_box(p_brk, kx + side * 6.0, by + dy, bz - bd / 2.0 - 28.0, 12.0, 24.0, 14.0)
+    for fx in (bx - 185.0, bx + 185.0):
+        for fz in (bz - 55.0, bz + 55.0):
+            add_cylinder_y(p_brk, fx, by - bh / 2.0 - 14.0, by - bh / 2.0, fz, 18.0, 20.0, segs=12)
+    parts.append(p_brk)
+
+    p_logo = MeshPart("24_Battery_WEG_Logo", "weg_blue")
+    add_box(p_logo, bx, by + 165.0, bz + bd / 2.0 + 2.0, 78.0, 39.0, 1.2)
+    parts.append(p_logo)
+
+    # Right recessed bay: M5 PE (+Z), Power btn (-Z), PCS (+Z), DC- (center), DC+ (-Z), 5 LEDs (IMG_9350–IMG_9355)
+    p_pe_r = MeshPart("25_Battery_Right_PE_and_Power_Btn", "steel_galvanized")
+    add_cylinder_x(p_pe_r, rx_in, rx_in + 6.5, by + 258.0, bz + 34.0, 5.2, segs=14)
+    add_cylinder_x(p_pe_r, rx_in, rx_in + 4.8, by + 258.0, bz - 26.0, 13.8, segs=20)
+    parts.append(p_pe_r)
+
+    p_pwr_ring = MeshPart("25b_Battery_Power_LED_Ring", "led_blue")
+    add_cylinder_x(p_pwr_ring, rx_in + 1.8, rx_in + 3.6, by + 258.0, bz - 26.0, 11.8, segs=20)
+    parts.append(p_pwr_ring)
+
+    p_dcn_navy = MeshPart("25c_Battery_DEVALAN_DC_Navy", "devalan_navy")
+    add_cylinder_x(p_dcn_navy, rx_in, rx_in + 18.0, by + 206.0, bz + 2.0, 11.4, segs=16)
+    add_box(p_dcn_navy, rx_in + 12.0, by + 206.0, bz + 2.0, 14.0, 18.5, 22.0)
+    add_cylinder_x(p_dcn_navy, rx_in, rx_in + 33.0, by + 206.0, bz - 34.0, 11.4, segs=16)
+    add_box(p_dcn_navy, rx_in + 19.0, by + 206.0, bz - 34.0, 24.0, 18.5, 22.0)
+    parts.append(p_dcn_navy)
+
+    p_dcn_blue = MeshPart("25d_Battery_DEVALAN_DC_Neg_Blue", "devalan_blue")
+    add_cylinder_x(p_dcn_blue, rx_in + 16.0, rx_in + 33.0, by + 206.0, bz + 2.0, 8.6, segs=16)
+    parts.append(p_dcn_blue)
+
+    p_dc_caps = MeshPart("25e_Battery_DEVALAN_Caps", "devalan_cap")
+    for dz in (2.0, -34.0):
+        add_cylinder_x(p_dc_caps, rx_in + 31.5, rx_in + 36.2, by + 206.0, bz + dz, 9.6, segs=14)
+        add_box(p_dc_caps, rx_in + 34.0, by + 206.0, bz + dz, 3.8, 14.5, 26.5)
+    parts.append(p_dc_caps)
+
+    p_pcs = MeshPart("25f_Battery_PCS_BMS_Port", "dark_plastic")
+    add_cylinder_x(p_pcs, rx_in, rx_in + 7.5, by + 206.0, bz + 38.0, 16.5, segs=6)
+    add_cylinder_x(p_pcs, rx_in + 7.5, rx_in + 28.0, by + 206.0, bz + 38.0, 14.6, segs=18)
+    parts.append(p_pcs)
+
+    p_soc = MeshPart("25g_Battery_SOC_LEDs", "led_green")
+    for lz in (32.0, 10.0, -5.0, -20.0, -35.0):
+        add_cylinder_x(p_soc, rx - 0.5, rx + 1.4, by + 132.0, bz + lz, 3.4, segs=10)
+    parts.append(p_soc)
+
+    # Left recessed bay: VOIR stainless valve (-Z), DC switch (+Z), M5 PE (center), LINK OUT (-Z), LINK IN (+Z)
+    p_lmetal = MeshPart("26_Battery_Left_Valve_and_PE", "steel_galvanized")
+    add_cylinder_x(p_lmetal, lx_in - 15.5, lx_in, by + 256.0, bz - 36.0, 15.4, segs=20)
+    add_cylinder_x(p_lmetal, lx_in - 6.5, lx_in, by + 188.0, bz - 2.0, 5.2, segs=14)
+    parts.append(p_lmetal)
+
+    p_lsw = MeshPart("26b_Battery_Left_DC_Switch_LINK", "dark_plastic")
+    add_cylinder_x(p_lsw, lx_in - 14.0, lx_in, by + 236.0, bz + 6.0, 21.5, segs=20)
+    add_box(p_lsw, lx_in - 12.0, by + 258.0, bz + 26.0, 16.0, 15.0, 16.0)
+    add_box(p_lsw, lx_in - 23.0, by + 236.0, bz + 6.0, 16.0, 16.0, 48.0)
+    for dz in (-36.0, 36.0):
+        add_cylinder_x(p_lsw, lx_in - 7.5, lx_in, by + 194.0, bz + dz, 15.8, segs=6)
+        add_cylinder_x(p_lsw, lx_in - 28.0, lx_in - 7.5, by + 194.0, bz + dz, 14.2, segs=18)
+    parts.append(p_lsw)
+
+    return parts
+
+
 def build_hybrid_system_extras() -> List[MeshPart]:
     """
     Build the complete WEG Hybrid Installation peripheral components around the SIW200H M050:
@@ -472,72 +568,11 @@ def build_hybrid_system_extras() -> List[MeshPart]:
     """
     parts: List[MeshPart] = []
 
-    # --- A. WEG High-Voltage Battery (SBW CB050/CB100: 470 W x 680 H x 175 D mm) ---
-    # Placed below-left of inverter: center at (-220, -760, -15)
+    # --- A. Photo-Accurate WEG SBW CB050 W00 5.18 kWh Battery (IMG_9350–IMG_9363) ---
     bx, by, bz = -220.0, -760.0, -15.0
-    bw, bh, bd = 470.0, 680.0, 175.0
-
-    p_bat_white = MeshPart("22_Battery_WEG_Front_Cover", "chassis_white")
-    add_rounded_extrusion_z(p_bat_white, bx, by, bz - 10, bz + bd / 2, bw, bh, 12.0, bevel_front=3.0, segs=8)
-    parts.append(p_bat_white)
-
-    p_bat_shell = MeshPart("23_Battery_WEG_Gray_Chassis", "battery_gray_shell")
-    add_rounded_extrusion_z(p_bat_shell, bx, by, bz - bd / 2, bz - 8, bw - 4, bh - 4, 10.0, bevel_back=2.0, segs=8)
-    # Bottom rubber feet
-    for fx in (bx - 185, bx + 185):
-        for fz in (bz - 55, bz + 55):
-            add_cylinder_y(p_bat_shell, fx, by - bh / 2 - 14, by - bh / 2, fz, 18.0, 20.0, segs=12)
-    parts.append(p_bat_shell)
-
-    p_bat_logo = MeshPart("24_Battery_WEG_Logo", "weg_blue")
-    add_box(p_bat_logo, bx, by + 165, bz + bd / 2 + 0.8, 72.0, 32.0, 1.2)
-    parts.append(p_bat_logo)
-
-    # Right recessed pocket (Power Switch, Ground, PCS COM, DC-, DC+, BMS+SOC LEDs per p05/p07/p08)
-    rx = bx + bw / 2
-    p_bat_right_bay = MeshPart("25_Battery_Right_Connection_Bay", "hmi_bezel")
-    add_box(p_bat_right_bay, rx + 0.5, by + 230, bz, 6.0, 118.0, 124.0)
-    parts.append(p_bat_right_bay)
-
-    p_bat_pwr = MeshPart("25b_Battery_Power_Switch", "steel_galvanized")
-    add_cylinder_x(p_bat_pwr, rx + 1.0, rx + 8.0, by + 258, bz + 26, 13.0, segs=18)
-    parts.append(p_bat_pwr)
-
-    p_bat_pwr_ring = MeshPart("25c_Battery_Power_LED_Ring", "led_blue")
-    add_cylinder_x(p_bat_pwr_ring, rx + 2.0, rx + 6.5, by + 258, bz + 26, 15.5, segs=18)
-    parts.append(p_bat_pwr_ring)
-
-    p_bat_conns = MeshPart("25d_Battery_DC_Blue_Connectors", "mc4_indigo")
-    add_cylinder_x(p_bat_conns, rx + 1.0, rx + 22.0, by + 210, bz - 4, 9.5, segs=16)   # DC-
-    add_cylinder_x(p_bat_conns, rx + 1.0, rx + 22.0, by + 210, bz + 34, 9.5, segs=16)  # DC+
-    parts.append(p_bat_conns)
-
-    p_bat_pcs = MeshPart("25e_Battery_PCS_BMS_Port", "dark_plastic")
-    add_cylinder_x(p_bat_pcs, rx + 1.0, rx + 20.0, by + 210, bz - 40, 12.0, segs=6)    # PCS COM
-    parts.append(p_bat_pcs)
-
-    p_bat_soc = MeshPart("25f_Battery_SOC_LEDs", "led_green")
-    for idx, lz in enumerate([-32, -10, 6, 22, 38]):  # S + 4 SOC LEDs
-        add_cylinder_x(p_bat_soc, rx + 1.0, rx + 4.5, by + 148, bz + lz, 3.2, segs=10)
-    parts.append(p_bat_soc)
-
-    # Left recessed pocket (Breather Valve, DC Switch ON, LINK OUT/IN + H2 terminators per p05/p06)
-    lx = bx - bw / 2
-    p_bat_left_bay = MeshPart("26_Battery_Left_Switch_Bay", "hmi_bezel")
-    add_box(p_bat_left_bay, lx - 0.5, by + 230, bz, 6.0, 118.0, 124.0)
-    parts.append(p_bat_left_bay)
-
-    p_bat_valve = MeshPart("26b_Battery_Left_Valve", "steel_galvanized")
-    add_cylinder_x(p_bat_valve, lx - 8.0, lx - 1.0, by + 258, bz + 34, 15.0, segs=18)
-    parts.append(p_bat_valve)
-
-    p_bat_dcsw = MeshPart("26c_Battery_Left_DC_Switch_H2", "dark_plastic")
-    add_cylinder_x(p_bat_dcsw, lx - 14.0, lx - 1.0, by + 242, bz - 6, 18.0, segs=18)
-    add_box(p_bat_dcsw, lx - 16.0, by + 242, bz - 6, 12.0, 38.0, 12.0)  # Rotary handle ON
-    # H2 Loop Terminators in LINK OUT & LINK IN (mandatory for single battery!)
-    add_cylinder_x(p_bat_dcsw, lx - 24.0, lx - 1.0, by + 196, bz + 34, 12.5, segs=14)
-    add_cylinder_x(p_bat_dcsw, lx - 24.0, lx - 1.0, by + 196, bz - 36, 12.5, segs=14)
-    parts.append(p_bat_dcsw)
+    rx = bx + 235.0
+    bh = 680.0
+    parts.extend(build_battery_sbw_cb050_parts(bx, by, bz))
 
     # --- B. Hybrid AC Distribution Panel (QDC: EPS 220V + REDE 220V + CHNT DDSU666 Meter + TC) ---
     qx, qy, qz = 365.0, -560.0, -45.0
@@ -587,10 +622,10 @@ def build_hybrid_system_extras() -> List[MeshPart]:
     parts.append(p_trafo_badge)
 
     # --- D. Color-Coded 3D Cabling ---
-    # 1) Battery DC+ (Red) Inverter D (+42) -> Battery right DC+
+    # 1) Battery DC+ (Red) Inverter BAT (-67, 49) -> Battery right DC+ (bz-34)
     p_c_red = MeshPart("32_Cables_DC_Positive_and_Phase", "cable_red")
     add_tube_polyline(p_c_red, [
-        (-67, -242, 49), (-67, -525, 49), (-42, -550, 36), (rx + 36, by + 210, bz + 34), (rx + 18, by + 210, bz + 34)
+        (-67, -242, 49), (-67, -465, 49), (-52, -500, 12), (rx + 38, by + 206, bz - 34), (rx - 13, by + 206, bz - 34)
     ], radius=4.8, segs=10)
     # PV1 & PV2 positive leads stub
     add_tube_polyline(p_c_red, [(-125, -242, 49), (-125, -310, 49), (-230, -340, -60)], radius=3.8, segs=8)
@@ -607,11 +642,11 @@ def build_hybrid_system_extras() -> List[MeshPart]:
     # 2) Battery DC- (Black) & BMS CAN (Black) + PV negative leads
     p_c_blk = MeshPart("33_Cables_DC_Negative_and_BMS", "dark_plastic")
     add_tube_polyline(p_c_blk, [
-        (-67, -242, 21), (-67, -538, 21), (-28, -558, 6), (rx + 36, by + 210, bz - 4), (rx + 18, by + 210, bz - 4)
+        (-67, -242, 21), (-67, -495, 21), (-32, -520, 6), (rx + 38, by + 206, bz + 2), (rx - 13, by + 206, bz + 2)
     ], radius=4.8, segs=10)
-    # BMS CAN cable Inverter BMS (10, 51) -> Battery right PCS COM
+    # BMS CAN cable Inverter BMS (10, 51) -> Battery right PCS COM (bz+38)
     add_tube_polyline(p_c_blk, [
-        (10, -229, 51), (10, -552, 51), (rx + 46, by + 210, bz - 40), (rx + 18, by + 210, bz - 40)
+        (10, -229, 51), (10, -485, 51), (rx + 46, by + 206, bz + 38), (rx - 13, by + 206, bz + 38)
     ], radius=4.0, segs=10)
     # PV1 & PV2 negative stubs
     add_tube_polyline(p_c_blk, [(-125, -242, 21), (-125, -310, 21), (-230, -340, -72)], radius=3.8, segs=8)
@@ -637,13 +672,11 @@ def build_hybrid_system_extras() -> List[MeshPart]:
 
     # 5) Protective Earth Grounding PE (Green-Yellow per guide p08 & p09!)
     p_c_pe = MeshPart("36_Cables_Ground_PE", "cable_ground")
-    # Inverter N right ground screw down to wall ground bus
     add_tube_polyline(p_c_pe, [
         (224, -168, -34), (242, -168, -68), (242, -420, -68)
     ], radius=3.6, segs=8)
-    # Battery right ground terminal down along right corner edge (just like p09!)
     add_tube_polyline(p_c_pe, [
-        (rx + 4, by + 260, bz - 40), (rx + 14, by + 245, bz - 40), (rx + 14, by - bh / 2 + 12, bz - 40)
+        (rx - 22, by + 258, bz + 34), (rx + 14, by + 258, bz + 34), (rx + 14, by - bh / 2 + 12, bz + 34)
     ], radius=3.6, segs=8)
     parts.append(p_c_pe)
 
@@ -657,72 +690,11 @@ def build_backup_clean_extras() -> List[MeshPart]:
     """
     parts: List[MeshPart] = []
 
-    # --- A. WEG High-Voltage Battery (SBW CB050/CB100: 470 W x 680 H x 175 D mm) ---
+    # --- A. Photo-Accurate WEG SBW CB050 W00 5.18 kWh Battery (IMG_9350–IMG_9363) ---
     bx, by, bz = -220.0, -760.0, -15.0
-    bw, bh, bd = 470.0, 680.0, 175.0
-
-    p_bat_white = MeshPart("22_Battery_WEG_Front_Cover", "chassis_white")
-    add_rounded_extrusion_z(p_bat_white, bx, by, bz - 10, bz + bd / 2, bw, bh, 12.0, bevel_front=3.0, segs=8)
-    parts.append(p_bat_white)
-
-    p_bat_shell = MeshPart("23_Battery_WEG_Gray_Chassis", "battery_gray_shell")
-    add_rounded_extrusion_z(p_bat_shell, bx, by, bz - bd / 2, bz - 8, bw - 4, bh - 4, 10.0, bevel_back=2.0, segs=8)
-    for fx in (bx - 185, bx + 185):
-        for fz in (bz - 55, bz + 55):
-            add_cylinder_y(p_bat_shell, fx, by - bh / 2 - 14, by - bh / 2, fz, 18.0, 20.0, segs=12)
-    parts.append(p_bat_shell)
-
-    p_bat_logo = MeshPart("24_Battery_WEG_Logo", "weg_blue")
-    add_box(p_bat_logo, bx, by + 165, bz + bd / 2 + 0.8, 72.0, 32.0, 1.2)
-    parts.append(p_bat_logo)
-
-    # Right recessed pocket (Power Switch, Ground, PCS COM, DC-, DC+, S + 4 SOC LEDs)
-    rx = bx + bw / 2
-    p_bat_right_bay = MeshPart("25_Battery_Right_Connection_Bay", "hmi_bezel")
-    add_box(p_bat_right_bay, rx + 0.5, by + 230, bz, 6.0, 118.0, 124.0)
-    parts.append(p_bat_right_bay)
-
-    p_bat_pwr = MeshPart("25b_Battery_Power_Switch", "steel_galvanized")
-    add_cylinder_x(p_bat_pwr, rx + 1.0, rx + 8.0, by + 258, bz + 26, 13.0, segs=18)
-    parts.append(p_bat_pwr)
-
-    p_bat_pwr_ring = MeshPart("25c_Battery_Power_LED_Ring", "led_blue")
-    add_cylinder_x(p_bat_pwr_ring, rx + 2.0, rx + 6.5, by + 258, bz + 26, 15.5, segs=18)
-    parts.append(p_bat_pwr_ring)
-
-    p_bat_conns = MeshPart("25d_Battery_DC_Blue_Connectors", "mc4_indigo")
-    add_cylinder_x(p_bat_conns, rx + 1.0, rx + 22.0, by + 210, bz - 4, 9.5, segs=16)   # DC-
-    add_cylinder_x(p_bat_conns, rx + 1.0, rx + 22.0, by + 210, bz + 34, 9.5, segs=16)  # DC+
-    parts.append(p_bat_conns)
-
-    p_bat_pcs = MeshPart("25e_Battery_PCS_BMS_Port", "dark_plastic")
-    add_cylinder_x(p_bat_pcs, rx + 1.0, rx + 20.0, by + 210, bz - 40, 12.0, segs=6)    # PCS COM
-    parts.append(p_bat_pcs)
-
-    p_bat_soc = MeshPart("25f_Battery_SOC_LEDs", "led_green")
-    for lz in (-32, -10, 6, 22, 38):
-        add_cylinder_x(p_bat_soc, rx + 1.0, rx + 4.5, by + 148, bz + lz, 3.2, segs=10)
-    parts.append(p_bat_soc)
-
-    # Left recessed pocket (Breather Valve, DC Switch ON, LINK OUT/IN + 2 mandatory H2 terminators)
-    lx = bx - bw / 2
-    p_bat_left_bay = MeshPart("26_Battery_Left_Switch_Bay", "hmi_bezel")
-    add_box(p_bat_left_bay, lx - 0.5, by + 230, bz, 6.0, 118.0, 124.0)
-    parts.append(p_bat_left_bay)
-
-    p_bat_valve = MeshPart("26b_Battery_Left_Valve", "steel_galvanized")
-    add_cylinder_x(p_bat_valve, lx - 8.0, lx - 1.0, by + 258, bz + 34, 15.0, segs=18)
-    parts.append(p_bat_valve)
-
-    p_bat_dcsw = MeshPart("26c_Battery_Left_DC_Switch", "dark_plastic")
-    add_cylinder_x(p_bat_dcsw, lx - 14.0, lx - 1.0, by + 242, bz - 6, 18.0, segs=18)
-    add_box(p_bat_dcsw, lx - 16.0, by + 242, bz - 6, 12.0, 38.0, 12.0)
-    parts.append(p_bat_dcsw)
-
-    p_bat_h2 = MeshPart("26d_Battery_H2_Terminators_LINK_IN_OUT", "dark_plastic")
-    add_cylinder_x(p_bat_h2, lx - 24.0, lx - 1.0, by + 196, bz + 34, 12.5, segs=14)
-    add_cylinder_x(p_bat_h2, lx - 24.0, lx - 1.0, by + 196, bz - 36, 12.5, segs=14)
-    parts.append(p_bat_h2)
+    rx = bx + 235.0
+    bh = 680.0
+    parts.extend(build_battery_sbw_cb050_parts(bx, by, bz))
 
     # --- B. Clean Backup AC Panel (ONLY EPS 220V + REDE 220V 63A breakers — NO Meter, NO TC, NO TRAFO) ---
     qx, qy, qz = 345.0, -560.0, -45.0
@@ -742,9 +714,9 @@ def build_backup_clean_extras() -> List[MeshPart]:
 
     # --- C. Clean 3D Cabling (NO RS485 meter cable, NO TRAFO cables) ---
     p_c_red = MeshPart("29_Cables_DC_Pos_and_EPS_Phase", "cable_red")
-    # BAT+ (8 AWG red) Inverter BAT ( -67, 49 ) -> Battery DC+
+    # BAT+ (8 AWG red) Inverter BAT (-67, 49) -> Battery DC+ (bz-34)
     add_tube_polyline(p_c_red, [
-        (-67, -242, 49), (-67, -525, 49), (-42, -550, 36), (rx + 36, by + 210, bz + 34), (rx + 18, by + 210, bz + 34)
+        (-67, -242, 49), (-67, -465, 49), (-52, -500, 12), (rx + 38, by + 206, bz - 34), (rx - 13, by + 206, bz - 34)
     ], radius=4.8, segs=10)
     # PV1 & PV2 positive (12 AWG red)
     add_tube_polyline(p_c_red, [(-125, -242, 49), (-125, -310, 49), (-230, -340, -60)], radius=3.8, segs=8)
@@ -760,13 +732,13 @@ def build_backup_clean_extras() -> List[MeshPart]:
     parts.append(p_c_red)
 
     p_c_blk = MeshPart("30_Cables_DC_Neg_PV_Neg_and_BMS", "dark_plastic")
-    # BAT- (8 AWG black) Inverter BAT ( -67, 21 ) -> Battery DC-
+    # BAT- (8 AWG black) Inverter BAT (-67, 21) -> Battery DC- (bz+2)
     add_tube_polyline(p_c_blk, [
-        (-67, -242, 21), (-67, -538, 21), (-28, -558, 6), (rx + 36, by + 210, bz - 4), (rx + 18, by + 210, bz - 4)
+        (-67, -242, 21), (-67, -495, 21), (-32, -520, 6), (rx + 38, by + 206, bz + 2), (rx - 13, by + 206, bz + 2)
     ], radius=4.8, segs=10)
-    # BMS CAN Inverter BMS (10, 51) -> Battery PCS COM
+    # BMS CAN Inverter BMS (10, 51) -> Battery PCS COM (bz+38)
     add_tube_polyline(p_c_blk, [
-        (10, -229, 51), (10, -552, 51), (rx + 46, by + 210, bz - 40), (rx + 18, by + 210, bz - 40)
+        (10, -229, 51), (10, -485, 51), (rx + 46, by + 206, bz + 38), (rx - 13, by + 206, bz + 38)
     ], radius=4.0, segs=10)
     # PV1 & PV2 negative (12 AWG black)
     add_tube_polyline(p_c_blk, [(-125, -242, 21), (-125, -310, 21), (-230, -340, -72)], radius=3.8, segs=8)
@@ -789,7 +761,7 @@ def build_backup_clean_extras() -> List[MeshPart]:
         (224, -168, -34), (242, -168, -68), (242, -420, -68)
     ], radius=3.6, segs=8)
     add_tube_polyline(p_c_pe, [
-        (rx + 4, by + 260, bz - 40), (rx + 14, by + 245, bz - 40), (rx + 14, by - bh / 2 + 12, bz - 40)
+        (rx - 22, by + 258, bz + 34), (rx + 14, by + 258, bz + 34), (rx + 14, by - bh / 2 + 12, bz + 34)
     ], radius=3.6, segs=8)
     parts.append(p_c_pe)
 

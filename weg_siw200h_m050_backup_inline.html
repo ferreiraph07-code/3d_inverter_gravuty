@@ -397,9 +397,9 @@
   }
 
   const PATHS = {
-    batPos: [[-67,-242,49],[-67,-525,49],[-42,-550,34],[51,-550,19],[33,-550,19]],
-    batNeg: [[-67,-242,21],[-67,-538,21],[-28,-558,4],[51,-550,-19],[33,-550,-19]],
-    bms:    [[10,-229,51],[10,-550,51],[61,-550,-55],[33,-550,-55]],
+    batPos: [[-67,-242,49],[-67,-465,49],[-52,-500,12],[53,-554,-49],[15,-554,-49]],
+    batNeg: [[-67,-242,21],[-67,-495,21],[-32,-520,6],[53,-554,-13],[15,-554,-13]],
+    bms:    [[10,-229,51],[10,-485,51],[61,-554,23],[9,-554,23]],
     pv1Pos: [[-125,-242,49],[-125,-310,49],[-240,-340,-60]],
     pv1Neg: [[-125,-242,21],[-125,-310,21],[-240,-340,-72]],
     pv2Pos: [[-96,-242,49],[-96,-322,49],[-240,-355,-60]],
@@ -409,7 +409,7 @@
     gridPh: [[187,-242,23],[187,-365,23],[381,-385,-10],[381,-455,-10]],
     gridNeu:[[197,-242,19],[197,-374,19],[393,-395,-22],[393,-455,-22]],
     peInv:  [[224,-168,-34],[242,-168,-68],[242,-420,-68]],
-    peBat:  [[19,-500,-55],[29,-515,-55],[29,-1088,-55]],
+    peBat:  [[-7,-502,19],[28,-502,19],[28,-1088,19]],
   };
 
   function buildMeshes() {
@@ -451,23 +451,36 @@
     add('inv_wifi_led','led_g',m=>m.cylZ(130,-287,34.8,35.9,2.8,8));
     add('inv_gnd','brass',m=>m.cylX(212,226,-168,-34,6.5,8));
 
-    const bx=-220, by=-760, bz=-15, bw=470, bh=680, bd=175, rx=bx+bw/2, lx=bx-bw/2;
-    add('bat_white','white',m=>m.box(bx,by,bz+38,bw,bh,96));
+    // SBW CB050 W00 Battery (all-white carved side pockets, IMG_9350–IMG_9363)
+    const bx=-220, by=-760, bz=-15, bw=470, bh=680, bd=175, rx=bx+bw/2, lx=bx-bw/2, pd=28, rxIn=rx-pd, lxIn=lx+pd;
+    const py0=by+168, py1=by+286, pz0=bz-64, pz1=bz+64;
+    add('bat_white','white',m=>{
+      m.box(bx,(by-bh/2+py0)/2,bz,bw,py0-(by-bh/2),bd);
+      m.box(bx,(py1+by+bh/2)/2,bz,bw,(by+bh/2)-py1,bd);
+      m.box(bx,(py0+py1)/2,bz,bw-2*pd,py1-py0,bd);
+      [rx-pd/2,lx+pd/2].forEach(sx=>{
+        m.box(sx,(py0+py1)/2,(pz1+bz+bd/2)/2,pd,py1-py0,(bz+bd/2)-pz1);
+        m.box(sx,(py0+py1)/2,(bz-bd/2+pz0)/2,pd,py1-py0,pz0-(bz-bd/2));
+      });
+    });
     add('bat_logo','weg_tex',m=>m.frontQuad(bx,by+165,bz+bd/2+0.8,78,39));
-    add('bat_gray','batgray',m=>{ m.box(bx,by,bz-48,bw-4,bh-4,78); [-180,180].forEach(ox=>m.cylY(bx+ox,by-bh/2-14,by-bh/2,bz,18,8)); });
-    add('bat_rbay','hmi',m=>m.box(rx+0.5,by+230,bz,6,118,124));
-    add('bat_pwr_btn','steel',m=>m.cylX(rx+1,rx+8,by+258,bz+26,13,10));
-    add('bat_pwr_led','led_b',m=>m.cylX(rx+2,rx+6.5,by+258,bz+26,16,10));
-    add('bat_dc','mc4',m=>{ m.cylX(rx+1,rx+22,by+210,bz-4,9.5,8); m.cylX(rx+1,rx+22,by+210,bz+34,9.5,8); });
-    add('bat_pcs','dark',m=>m.cylX(rx+1,rx+20,by+210,bz-40,12,6));
-    add('bat_gnd','brass',m=>m.cylX(rx+1,rx+9,by+260,bz-40,6.5,6));
-    [-32,-10,6,22,38].forEach((lz,i)=>add(`bat_soc_${i}`,'led_g',m=>m.cylX(rx+1,rx+5.5,by+148,bz+lz,3.6,8)));
-    add('bat_lbay','hmi',m=>m.box(lx-0.5,by+230,bz,6,118,124));
-    add('bat_lvalve','steel',m=>m.cylX(lx-8,lx-1,by+258,bz+34,14,10));
-    add('bat_lsw','dark',m=>m.box(lx-16,by+242,bz-6,12,38,12));
-    add('bat_h2_out','dark',m=>m.cylX(lx-24,lx-1,by+196,bz+34,12.5,10));
-    add('bat_h2_in','dark',m=>m.cylX(lx-24,lx-1,by+196,bz-36,12.5,10));
-    add('bat_h2_collars','h2_accent',m=>{ m.cylX(lx-20,lx-14,by+196,bz+34,14.3,10); m.cylX(lx-20,lx-14,by+196,bz-36,14.3,10); });
+    add('bat_gray','dark',m=>{
+      [-1,1].forEach(s=>{ const kx=bx+s*(bw/2-4); m.box(kx,by+40,bz-bd/2-14,12,290,26); });
+      [-180,180].forEach(ox=>m.cylY(bx+ox,by-bh/2-14,by-bh/2,bz,18,8));
+    });
+    add('bat_rbay','white',m=>m.box(rxIn-0.5,by+227,bz,1,118,128));
+    add('bat_pwr_btn','steel',m=>m.cylX(rxIn,rxIn+4.8,by+258,bz-26,13.8,12));
+    add('bat_pwr_led','led_b',m=>m.cylX(rxIn+1.5,rxIn+3.8,by+258,bz-26,12.2,12));
+    add('bat_dc','mc4',m=>{ m.cylX(rxIn,rxIn+33,by+206,bz+2,10.5,8); m.cylX(rxIn,rxIn+33,by+206,bz-34,10.5,8); });
+    add('bat_pcs','dark',m=>m.cylX(rxIn,rxIn+28,by+206,bz+38,14.5,6));
+    add('bat_gnd','steel',m=>m.cylX(rxIn,rxIn+6.5,by+258,bz+34,6.2,8));
+    [32,10,-5,-20,-35].forEach((lz,i)=>add(`bat_soc_${i}`,'led_g',m=>m.cylX(rx-0.5,rx+1.6,by+132,bz+lz,3.6,8)));
+    add('bat_lbay','white',m=>m.box(lxIn+0.5,by+227,bz,1,118,128));
+    add('bat_lvalve','steel',m=>m.cylX(lxIn-15.5,lxIn,by+256,bz-36,15.5,12));
+    add('bat_lsw','dark',m=>m.box(lxIn-22,by+236,bz+6,14,16,44));
+    add('bat_h2_out','dark',m=>m.cylX(lxIn-28,lxIn,by+194,bz-36,14.2,10));
+    add('bat_h2_in','dark',m=>m.cylX(lxIn-28,lxIn,by+194,bz+36,14.2,10));
+    add('bat_h2_collars','h2_accent',m=>{ m.cylX(lxIn-24,lxIn-18,by+194,bz-36,15.8,10); m.cylX(lxIn-24,lxIn-18,by+194,bz+36,15.8,10); });
     add('pv_conduit','conduit',m=>{ m.box(-252,-355,-69,44,58,38); m.cylY(-252,-415,-384,-70,11,10); });
 
     const qx=345, qy=-560, qz=-45;
@@ -735,7 +748,7 @@
       push('bat_pwr_led', bm, 1, pOn ? MATS.led_b : MATS.dark);
       for (let i=0;i<5;i++) push(`bat_soc_${i}`, bm, 1, (fullAll||S>8||(S===8&&T>1.2+i*0.22)) ? MATS.led_g : MATS.dark);
       const bSw = (fullAll || S>8) ? Math.PI/2 : (S===8 ? easeOut(T/0.9)*Math.PI/2 : 0);
-      push('bat_lsw', M4.multiply(bm, M4.pivotRot(-471,-518,-21,'x',bSw)));
+      push('bat_lsw', M4.multiply(bm, M4.pivotRot(-441,-524,-9,'x',bSw)));
       const pep = (!fullAll && S===3) ? easeOut((T-1.2)/1.5) : 1;
       push('c_pe_inv', M4.identity(), pep); push('c_pe_bat', bm, pep);
     }

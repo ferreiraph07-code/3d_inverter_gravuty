@@ -801,9 +801,9 @@
   // 5. BUILD CLEAN BACKUP MODE 3D SCENE (ZERO TRAFO, ZERO SMART METER, ZERO TC)
   // =========================================================================
   const CABLE_PATHS = {
-    batPos: [[-67,-242,49], [-67,-525,49], [-42,-550,34], [51,-550,19], [33,-550,19]],
-    batNeg: [[-67,-242,21], [-67,-538,21], [-28,-558,4], [51,-550,-19], [33,-550,-19]],
-    bms:    [[10,-229,51], [10,-550,51], [61,-550,-55], [33,-550,-55]],
+    batPos: [[-67,-242,49], [-67,-465,49], [-52,-500,12], [53,-554,-49], [15,-554,-49]],
+    batNeg: [[-67,-242,21], [-67,-495,21], [-32,-520,6], [53,-554,-13], [15,-554,-13]],
+    bms:    [[10,-229,51], [10,-485,51], [61,-554,23], [9,-554,23]],
     pv1Pos: [[-125,-242,49], [-125,-310,49], [-240,-340,-60]],
     pv1Neg: [[-125,-242,21], [-125,-310,21], [-240,-340,-72]],
     pv2Pos: [[-96,-242,49], [-96,-322,49], [-240,-355,-60]],
@@ -813,7 +813,7 @@
     gridPh: [[187,-242,23], [187,-365,23], [381,-385,-10], [381,-455,-10]],
     gridNeu:[[197,-242,19], [197,-374,19], [393,-395,-22], [393,-455,-22]],
     peInv:  [[224,-168,-34], [242,-168,-68], [242,-420,-68]],
-    peBat:  [[19,-500,-55], [29,-515,-55], [29,-1088,-55]],
+    peBat:  [[-7,-502,19], [28,-502,19], [28,-1088,19]],
   };
 
   function buildScene() {
@@ -924,38 +924,54 @@
       m.addCylinderX(222, 227, -168, -34, 4.8, 6);
     });
 
-    // WEG High-Voltage Battery (1 unit, 470 x 680 x 175 mm, centered at -220, -760, -15)
+    // WEG High-Voltage Battery SBW CB050 W00 (all-white carved side pockets, IMG_9350–IMG_9363)
     const bx = -220, by = -760, bz = -15, bw = 470, bh = 680, bd = 175;
-    const rx = bx + bw/2, lx = bx - bw/2; // rx = 15, lx = -455
-    add('bat_white', 'chassis_white', m => m.addRoundedExtrusionZ(bx, by, bz-10, bz+bd/2, bw, bh, 12, 3, 0, 8));
-    add('bat_logo', 'weg_logo_tex', m => m.addTexturedFrontQuad(bx, by+165, bz+bd/2+0.7, 76, 38));
-    add('bat_gray', 'battery_gray', m => {
-      m.addRoundedExtrusionZ(bx, by, bz-bd/2, bz-8, bw-4, bh-4, 10, 0, 2, 8);
+    const rx = bx + bw/2, lx = bx - bw/2, pd = 28, rxIn = rx - pd, lxIn = lx + pd;
+    const py0 = by + 168, py1 = by + 286, pz0 = bz - 64, pz1 = bz + 64;
+    add('bat_white', 'chassis_white', m => {
+      m.addBox(bx, (by-bh/2+py0)/2, bz, bw, py0-(by-bh/2), bd);
+      m.addBox(bx, (py1+by+bh/2)/2, bz, bw, (by+bh/2)-py1, bd);
+      m.addBox(bx, (py0+py1)/2, bz, bw-2*pd, py1-py0, bd);
+      for (const sx of [rx-pd/2, lx+pd/2]) {
+        m.addBox(sx, (py0+py1)/2, (pz1+bz+bd/2)/2, pd, py1-py0, (bz+bd/2)-pz1);
+        m.addBox(sx, (py0+py1)/2, (bz-bd/2+pz0)/2, pd, py1-py0, pz0-(bz-bd/2));
+      }
+      m.addRoundedExtrusionZ(bx, by, bz+bd/2-4, bz+bd/2+1.2, bw-2, bh-2, 12, 2.2, 0, 8);
+    });
+    add('bat_logo', 'weg_logo_tex', m => m.addTexturedFrontQuad(bx, by+165, bz+bd/2+1.9, 78, 39));
+    add('bat_gray', 'dark_plastic', m => {
+      for (const side of [-1, 1]) {
+        const kx = bx + side * (bw/2 - 4);
+        m.addBox(kx, by + 40, bz - bd/2 - 14, 12, 290, 26);
+      }
       for (const fx of [bx-185, bx+185]) for (const fz of [bz-55, bz+55]) m.addCylinderY(fx, by-bh/2-14, by-bh/2, fz, 18, 20, 12);
     });
-    // Right bay
-    add('bat_rbay', 'hmi_bezel', m => m.addBox(rx+0.5, by+230, bz, 6, 118, 124));
-    add('bat_pwr_btn', 'steel_galvanized', m => m.addCylinderX(rx+1, rx+8, by+258, bz+26, 13, 16));
-    add('bat_pwr_led', 'led_blue', m => m.addCylinderX(rx+2, rx+6.5, by+258, bz+26, 15.8, 16));
+    // Right bay (ground +Z, power -Z, PCS +Z, DC- center, DC+ -Z)
+    add('bat_rbay', 'chassis_white', m => m.addBox(rxIn-0.5, by+227, bz, 1, 118, 128));
+    add('bat_pwr_btn', 'steel_galvanized', m => m.addCylinderX(rxIn, rxIn+4.8, by+258, bz-26, 13.8, 16));
+    add('bat_pwr_led', 'led_blue', m => m.addCylinderX(rxIn+1.5, rxIn+3.8, by+258, bz-26, 12.2, 16));
     add('bat_dc_blue', 'mc4_indigo', m => {
-      m.addCylinderX(rx+1, rx+22, by+210, bz-4, 9.5, 14);
-      m.addCylinderX(rx+1, rx+22, by+210, bz+34, 9.5, 14);
+      m.addCylinderX(rxIn, rxIn+33, by+206, bz+2, 10.5, 14);   // DC-
+      m.addCylinderX(rxIn, rxIn+33, by+206, bz-34, 10.5, 14);  // DC+
     });
-    add('bat_pcs', 'dark_plastic', m => m.addCylinderX(rx+1, rx+20, by+210, bz-40, 12, 6));
-    add('bat_gnd', 'brass', m => m.addCylinderX(rx+1, rx+9, by+260, bz-40, 6.2, 6));
-    [-32,-10,6,22,38].forEach((lz, i) => {
-      add(`bat_soc_${i}`, 'led_green', m => m.addCylinderX(rx+1, rx+5.0, by+148, bz+lz, 3.4, 10));
+    add('bat_pcs', 'dark_plastic', m => m.addCylinderX(rxIn, rxIn+28, by+206, bz+38, 14.5, 6));
+    add('bat_gnd', 'steel_galvanized', m => m.addCylinderX(rxIn, rxIn+6.5, by+258, bz+34, 6.2, 10));
+    [32,10,-5,-20,-35].forEach((lz, i) => {
+      add(`bat_soc_${i}`, 'led_green', m => m.addCylinderX(rx-0.5, rx+1.6, by+132, bz+lz, 3.4, 10));
     });
-    // Left bay + rotating DC switch + 2 animated H2 terminators
-    add('bat_lbay', 'hmi_bezel', m => m.addBox(lx-0.5, by+230, bz, 6, 118, 124));
-    add('bat_lvalve', 'steel_galvanized', m => m.addCylinderX(lx-8, lx-1, by+258, bz+34, 15, 16));
-    add('bat_lsw_base', 'dark_plastic', m => m.addCylinderX(lx-14, lx-1, by+242, bz-6, 18, 16));
-    add('bat_lsw_handle', 'dark_plastic', m => m.addBox(lx-16, by+242, bz-6, 12, 38, 12));
-    add('bat_h2_out', 'dark_plastic', m => m.addCylinderX(lx-24, lx-1, by+196, bz+34, 12.5, 14));
-    add('bat_h2_in', 'dark_plastic', m => m.addCylinderX(lx-24, lx-1, by+196, bz-36, 12.5, 14));
+    // Left bay (breather valve -Z, DC switch center +Z, LINK OUT -Z, LINK IN +Z)
+    add('bat_lbay', 'chassis_white', m => m.addBox(lxIn+0.5, by+227, bz, 1, 118, 128));
+    add('bat_lvalve', 'steel_galvanized', m => m.addCylinderX(lxIn-15.5, lxIn, by+256, bz-36, 15.5, 16));
+    add('bat_lsw_base', 'dark_plastic', m => {
+      m.addCylinderX(lxIn-14, lxIn, by+236, bz+6, 21.0, 16);
+      m.addBox(lxIn-12, by+258, bz+26, 16, 15, 16);
+    });
+    add('bat_lsw_handle', 'dark_plastic', m => m.addBox(lxIn-22, by+236, bz+6, 14, 16, 46));
+    add('bat_h2_out', 'dark_plastic', m => m.addCylinderX(lxIn-28, lxIn, by+194, bz-36, 14.2, 14));
+    add('bat_h2_in', 'dark_plastic', m => m.addCylinderX(lxIn-28, lxIn, by+194, bz+36, 14.2, 14));
     add('bat_h2_collars', 'h2_accent', m => {
-      m.addCylinderX(lx-20, lx-14, by+196, bz+34, 14.3, 14);
-      m.addCylinderX(lx-20, lx-14, by+196, bz-36, 14.3, 14);
+      m.addCylinderX(lxIn-24, lxIn-18, by+194, bz-36, 15.8, 14);
+      m.addCylinderX(lxIn-24, lxIn-18, by+194, bz+36, 15.8, 14);
     });
 
     // PV Conduit Termination Box + Pipe on Left Wall (Step 6)
@@ -1518,7 +1534,7 @@
         push(`bat_soc_${i}`, batM, 1, lit ? MATERIALS.led_green : MATERIALS.dark_plastic);
       }
       const bSwAng = (fullAll || S > 8) ? Math.PI/2 : (S === 8 ? easeOut(T / 0.9) * (Math.PI/2) : 0);
-      push('bat_lsw_handle', M4.multiply(batM, M4.pivotRot(-471, -518, -21, 'x', bSwAng)));
+      push('bat_lsw_handle', M4.multiply(batM, M4.pivotRot(-441, -524, -9, 'x', bSwAng)));
 
       const peProg = (!fullAll && S === 3) ? easeOut((T - 1.3) / 1.8) : 1;
       push('c_pe_inv', M4.identity(), peProg);
